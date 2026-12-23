@@ -1,0 +1,26 @@
+# One GlueLB edge. Put edge.yaml next to this file, then: docker compose up -d
+name: gluelb
+services:
+  edge:
+    image: &image ghcr.io/glueops/gluelb:v0.0.0 # x-release-please-version
+    command: edge
+    network_mode: host
+    restart: unless-stopped # required: the edge exits when it cannot continue properly
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    logging: &logging {driver: local} # rotates, unlike Docker's default
+    volumes:
+      - ./edge.yaml:/etc/gluelb/edge.yaml:ro
+      - data:/var/lib/gluelb # the certificate; losing it often runs into Let's Encrypt's limits
+  resolver:
+    image: *image
+    entrypoint: [unbound, -d, -c, /etc/unbound/gluelb.conf]
+    user: unbound
+    network_mode: host # listens on 127.0.0.1:5335 only
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    logging: *logging
+volumes:
+  data:

@@ -7,40 +7,39 @@ One VM per edge, with ports 80, 443 and 7000 open.
    *.e1.edge.example.com          A    <ip>
    _gluelb._tcp.edge.example.com SRV  0 0 7000 connect.e1.edge.example.com.
    ```
-2. **Resolver.** Run a recursive resolver on the VM. Security depends on it: it throws away forged records, which would
-   otherwise let strangers past `allowDomains`, so never point the edge straight at an authoritative server. Keep its
-   cache short. Without that, a new hostname can fail for up
-   to 15 minutes, because the edge usually asks for it before the record exists. For Unbound:
-   ```
-   server:
-     cache-max-negative-ttl: 10
-     cache-max-ttl: 60
-   ```
-3. **Config** in `/etc/gluelb/edge.yaml`:
-   ```yaml
-   zone: edge.example.com
-   name: e1
-   allowDomains: [captain.example.com]  # and everything below; "*" lets anyone in
-   resolver: 127.0.0.1:53
-   # Optional, with their defaults:
-   # metrics: ""  # e.g. 10.0.0.5:9180, a private address your Prometheus can reach
-   dns: {minTTL: 30s}
-   limits: {conns: 20000, connsPerSource: 500, connsPerCluster: 5000, lbsPerCluster: 16, idle: 15m}
-   ```
-   Hostnames outside `allowDomains` also work if they CNAME through a name inside it, so tenants can use their own domains.
-4. **Run it.** A restart policy is required: the edge exits when it cannot continue properly. Files must be owned by root.
+2. **Files.** On the VM, with Docker and Compose installed:
    ```bash
-   docker run -d --name gluelb --network host --restart unless-stopped --read-only --cap-drop ALL \
-     --cap-add NET_BIND_SERVICE -v /etc/gluelb:/etc/gluelb:ro -v gluelb:/var/lib/gluelb ghcr.io/glueops/gluelb:VERSION edge
+   mkdir gluelb && cd gluelb
+   curl -fO https://raw.githubusercontent.com/GlueOps/gluelb/main/deploy/edge/compose.yaml
+   curl -fO https://raw.githubusercontent.com/GlueOps/gluelb/main/deploy/edge/edge.yaml
    ```
+   Set `zone`, `name` and `allowDomains` in `edge.yaml`. Hostnames outside `allowDomains` also work if they CNAME through a
+   name inside it, so tenants can use their own domains.
+3. **Start it:** `docker compose up -d`, then `docker compose logs -f edge`. It is done at `edge ready`.
+
+To change a setting, edit `edge.yaml` and run `docker compose restart edge`. To upgrade, download `compose.yaml` again and run
+`docker compose up -d`.
+
+**Other settings** in `edge.yaml`, with their defaults:
+```yaml
+resolver: 127.0.0.1:5335  # the one in compose.yaml
+metrics: ""               # e.g. 10.0.0.5:9180, a private address your Prometheus can reach
+dns: {minTTL: 30s}
+limits: {conns: 20000, connsPerSource: 500, connsPerCluster: 5000, lbsPerCluster: 16, idle: 15m}
+```
+
+**Resolver.** Compose also runs [Unbound](https://nlnetlabs.nl/projects/unbound/), from the same image. Security depends on it: it
+throws away forged records, which would otherwise let strangers past `allowDomains`. If you use another, it must be a recursive
+resolver, never an authoritative server, and should forget "not found" within seconds
+([our settings](../deploy/edge/unbound.conf)).
 
 **Certificate.** Agents check that they reached the right edge, so it needs a certificate for `connect.e1.edge.example.com`. It
 gets and renews one from Let's Encrypt by itself, over port 80, and by running it you accept their
-[terms](https://letsencrypt.org/repository/). Keep the `gluelb` volume: without it every start requests a new certificate, and
+[terms](https://letsencrypt.org/repository/). Keep the `gluelb_data` volume: without it every start requests a new certificate, and
 Let's Encrypt allows 5 a week. Each renewal, about every 2 months, restarts the edge and drops open connections.
 
-To use your own, set `tlsCert` and `tlsKey` to files in `/etc/gluelb`: the full chain, and no symlinks out of that directory. The
-edge restarts when they change.
+To use your own, mount a directory with the full chain and the key into the container, and set `tlsCert` and `tlsKey` to the two
+files. Mount the directory, not the files, and use no symlinks out of it. The edge restarts when they change.
 
 Upgrade edges before clusters. While an edge is down, a cluster upgrade waits on nodes that serve only through that edge.
 
