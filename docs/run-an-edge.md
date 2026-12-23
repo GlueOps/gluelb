@@ -1,5 +1,5 @@
 # Run an edge
-One VM per edge, with ports 80, 443 and 7000 open.
+An edge is one public IP on a VM, with ports 80, 443 and 7000 open.
 
 1. **DNS.** Two records. Agents find the edges through the SRV records, so adding an edge needs no change in any cluster:
    ```
@@ -24,11 +24,35 @@ To change a setting, edit `edge.yaml` and run `docker compose restart edge`. To 
 
 **Other settings** in `edge.yaml`, with their defaults:
 ```yaml
+listen: 0.0.0.0           # only needed with several edges on one VM, see below
 resolver: 127.0.0.1:5335  # the one in compose.yaml
 metrics: ""               # e.g. 10.0.0.5:9180, a private address your Prometheus can reach
 dns: {minTTL: 30s}
 limits: {conns: 20000, connsPerSource: 500, connsPerCluster: 5000, lbsPerCluster: 16, idle: 15m}
 ```
+
+**More edges.** A cluster needs one per load balancer. Repeat the steps with a new `name` and its own two records; the SRV records
+all have the same name. On another VM, that is all.
+
+On one VM with several IPs, run an edge for each. `edge2.yaml` is a second `edge.yaml` with its own `name`. Both files need
+`listen`, or the first edge takes every IP:
+```yaml
+listen: 203.0.113.12  # must be listed by `ip -4 addr`
+```
+If your provider translates addresses, as AWS does, that is the private IP, and DNS has the public one. Add the second edge in
+`compose.override.yaml`, which upgrades leave alone:
+```yaml
+services:
+  edge2:
+    extends: {file: compose.yaml, service: edge}
+    volumes:
+      - ./edge2.yaml:/etc/gluelb/edge.yaml:ro
+      - data2:/var/lib/gluelb
+volumes:
+  data2:
+```
+Then restart the first edge, so that it lets go of the other IPs, and start the second:
+`docker compose restart edge && docker compose up -d`. They share the VM's memory, and all go down with it.
 
 **Resolver.** Compose also runs [Unbound](https://nlnetlabs.nl/projects/unbound/), from the same image. Security depends on it: it
 throws away forged records, which would otherwise let strangers past `allowDomains`. If you use another, it must be a recursive
@@ -41,7 +65,7 @@ gets and renews one from Let's Encrypt by itself, over port 80, and by running i
 Let's Encrypt allows 5 a week. Each renewal, about every 2 months, restarts the edge and drops open connections.
 
 To use your own, put the full chain and the key in a directory next to `compose.yaml`, set `tlsCert: /certs/tls.crt` and
-`tlsKey: /certs/tls.key`, and mount it in a `compose.override.yaml`, which upgrades leave alone:
+`tlsKey: /certs/tls.key`, and mount it in `compose.override.yaml`:
 ```yaml
 services:
   edge:
