@@ -3,7 +3,8 @@
 Gives Kubernetes `LoadBalancer` Services public HTTPS through a small, shared pool of edge VMs. It works from behind NAT,
 keeps TLS encrypted all the way to your ingress, and your ingress sees the visitor's real IP without PROXY protocol.
 
-**Status: early. Tested only with local containers and fake DNS, not on real infrastructure.**
+**Status: early.** Tested end to end on small servers at one provider, with public DNS, Let's Encrypt and a k3s cluster behind NAT.
+Not yet run in production or under heavy load over the internet. See [Limits](#limits) for what is untested.
 
 ## How it works
 - Each load balancer gets its own edge, chosen at random and then kept. Clusters share edges; two load balancers in one
