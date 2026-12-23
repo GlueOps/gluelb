@@ -1,23 +1,5 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "commitBody is cleared because the organisation's default stops GitHub from running any checks on Renovate's pull requests.",
-  "commitBody": "",
-  "packageRules": [
-    {
-      "description": "frp's Go API has no stability promise, and DNS answers decide who owns a hostname.",
-      "matchManagers": [
-        "gomod"
-      ],
-      "matchPackageNames": [
-        "github.com/fatedier/frp",
-        "github.com/miekg/dns"
-      ],
-      "automerge": false,
-      "prBodyNotes": [
-        "**Run the full suite before merging:** `gh workflow run ci --ref {{{branchName}}}`. The checks on this PR do not cover this library fully."
-      ]
-    }
-  ],
   "customManagers": [
     {
       "customType": "regex",
