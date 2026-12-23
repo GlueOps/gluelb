@@ -1,6 +1,6 @@
 # GlueLB
 
-One Go binary with three roles: `edge` (on edge VMs), `controller` (one pod) and `agent` (every node). See README.md.
+One Go binary with three roles: `edge` (on edge VMs), `controller` (one pod) and `agent` (every node). See README.md and docs/.
 
 Written GlueLB in prose, `gluelb` everywhere else.
 
