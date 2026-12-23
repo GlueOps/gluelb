@@ -6,6 +6,7 @@ require (
 	github.com/fatedier/frp v0.72.1
 	github.com/miekg/dns v1.1.74
 	github.com/prometheus/client_golang v1.25.0
+	golang.org/x/crypto v0.61.0
 	golang.org/x/sync v0.25.0
 	k8s.io/api v0.37.2
 	k8s.io/apimachinery v0.37.2
@@ -70,7 +71,6 @@ require (
 	github.com/xtaci/kcp-go/v5 v5.6.73 // indirect
 	go.yaml.in/yaml/v2 v2.4.4 // indirect
 	go.yaml.in/yaml/v3 v3.0.5 // indirect
-	golang.org/x/crypto v0.61.0 // indirect
 	golang.org/x/net v0.65.0 // indirect
 	golang.org/x/oauth2 v0.38.0 // indirect
 	golang.org/x/sys v0.51.0 // indirect

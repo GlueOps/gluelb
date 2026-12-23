@@ -1,6 +1,7 @@
 #!/bin/bash
 # Fake internet for the tests: DNS (with per-cluster credentials, like Route53), a pool of edges, Pebble (ACME) and visitors.
 # Networks: gluelb-nodes (cluster nodes <-> edges) and gluelb-pub (visitors <-> edges). Everything is named gluelb-*.
+# Edges 1 and 2 are given a certificate; 3 and 4 get their own from Pebble.
 set -euo pipefail; cd "$(dirname "$0")"; mkdir -p run; cd run
 docker network create --subnet 10.80.0.0/24 -o com.docker.network.driver.mtu=1400 gluelb-nodes >/dev/null
 docker network create --subnet 203.0.113.0/24 gluelb-pub >/dev/null
@@ -28,7 +29,7 @@ view pub { match-clients { any; };
   zone "captain-a.example.com" { in-view nodes; }; zone "captain-b.example.com" { in-view nodes; }; zone "tenant.example.net" { in-view nodes; };
   zone "edge.example.com" { type primary; file "edge-pub"; }; };
 Z
-printf 'FROM alpine:3.25\nRUN apk add --no-cache bind bind-tools\nCOPY . /z\nCMD ["named","-g","-c","/z/named.conf","-u","root"]\n' > dns/Dockerfile
+printf 'FROM alpine:3.25\nRUN apk add --no-cache bind bind-tools openssl\nCOPY . /z\nCMD ["named","-g","-c","/z/named.conf","-u","root"]\n' > dns/Dockerfile
 docker build -q -t gluelb-dns:test dns >/dev/null
 docker run -d --name gluelb-dns --network gluelb-pub --ip 203.0.113.53 gluelb-dns:test >/dev/null; docker network connect --ip 10.80.0.250 gluelb-nodes gluelb-dns
 # The edges' resolver, with the settings docs/run-an-edge.md gives. "Not found" lasts 15 minutes in the zones above, as on Route53.
@@ -36,6 +37,14 @@ mkdir -p unbound; { printf 'server:\n  interface: 0.0.0.0\n  access-control: 0.0
 for z in captain-a.example.com captain-b.example.com edge.example.com tenant.example.net; do printf 'stub-zone:\n  name: %s\n  stub-addr: 203.0.113.53\n' $z; done; } > unbound/unbound.conf
 printf 'FROM alpine:3.25\nRUN apk add --no-cache unbound\nCOPY unbound.conf /etc/unbound/unbound.conf\nCMD ["unbound","-d"]\n' > unbound/Dockerfile
 docker build -q -t gluelb-unbound:test unbound >/dev/null; docker run -d --name gluelb-unbound --network gluelb-pub --ip 203.0.113.54 gluelb-unbound:test >/dev/null
+cat > pebble.json <<'Z'
+{"pebble":{"listenAddress":"0.0.0.0:14000","managementListenAddress":"0.0.0.0:15000","certificate":"test/certs/localhost/cert.pem","privateKey":"test/certs/localhost/key.pem","httpPort":80,"tlsPort":443,"ocspResponderURL":"","externalAccountBindingRequired":false}}
+Z
+docker create --name gluelb-pebble --network gluelb-pub -e PEBBLE_VA_NOSLEEP=1 ghcr.io/letsencrypt/pebble:2.10.3 -config /pebble.json -dnsserver 203.0.113.53:53 >/dev/null
+docker cp -q pebble.json gluelb-pebble:/pebble.json; docker network connect --ip 10.80.0.40 gluelb-nodes gluelb-pebble; docker start gluelb-pebble >/dev/null
+docker cp -q gluelb-pebble:/test/certs/pebble.minica.pem pebble-ca.pem; chmod 644 pebble-ca.pem
+for i in $(seq 30); do docker run --rm --network gluelb-pub alpine:3.25 wget -qO- --no-check-certificate https://gluelb-pebble:15000/roots/0 > pebble-root.crt && break; sleep 0.5; done
+grep -q BEGIN pebble-root.crt; cat pebble-root.crt >> ca.crt.all; cat ca.crt >> ca.crt.all
 for e in 1 2 3 4; do
   openssl req -newkey rsa:2048 -nodes -keyout e$e.key -out e$e.csr -subj /CN=e$e 2>/dev/null
   openssl x509 -req -in e$e.csr -CA ca.crt -CAkey ca.key -CAcreateserial -days 7 -out e$e.crt -extfile <(echo "subjectAltName=DNS:connect.e$e.edge.example.com") 2>/dev/null
@@ -44,22 +53,16 @@ zone: edge.example.com
 name: e$e
 allowDomains: [captain-a.example.com, "*.captain-b.example.com"]
 resolver: 203.0.113.54:53
-tlsCert: /etc/gluelb/tls.crt
-tlsKey: /etc/gluelb/tls.key
+$([ $e -le 2 ] && printf 'tlsCert: /etc/gluelb/tls.crt\ntlsKey: /etc/gluelb/tls.key' || echo 'acmeDirectory: https://pebble:14000/dir')
 dns: {minTTL: 2s}
 metrics: 0.0.0.0:9100
 limits: {connsPerSource: 20000, connsPerCluster: 20000}
 Z
-  mkdir -p etc$e; cp edge$e.yaml etc$e/edge.yaml; cp e$e.crt etc$e/tls.crt; cp e$e.key etc$e/tls.key; chmod 644 etc$e/*
+  mkdir -p etc$e; cp edge$e.yaml etc$e/edge.yaml; cp e$e.crt etc$e/tls.crt; cp e$e.key etc$e/tls.key; cp pebble-ca.pem etc$e/; chmod 644 etc$e/*
   # The flags docs/run-an-edge.md recommends.
   docker create --name gluelb-e$e --network gluelb-pub --ip 203.0.113.1$e --read-only --cap-drop ALL --cap-add NET_BIND_SERVICE --restart unless-stopped \
-    -v "$PWD/etc$e":/etc/gluelb:ro gluelb:test edge >/dev/null
+    -v "$PWD/etc$e":/etc/gluelb:ro -v gluelb-e$e:/var/lib/gluelb --add-host pebble:10.80.0.40 -e SSL_CERT_FILE=/etc/gluelb/pebble-ca.pem gluelb:test edge >/dev/null
   docker network connect --ip 10.80.0.1$e gluelb-nodes gluelb-e$e; docker start gluelb-e$e >/dev/null
 done
-cat > pebble.json <<'Z'
-{"pebble":{"listenAddress":"0.0.0.0:14000","managementListenAddress":"0.0.0.0:15000","certificate":"test/certs/localhost/cert.pem","privateKey":"test/certs/localhost/key.pem","httpPort":80,"tlsPort":443,"ocspResponderURL":"","externalAccountBindingRequired":false}}
-Z
-docker create --name gluelb-pebble --network gluelb-pub -e PEBBLE_VA_NOSLEEP=1 ghcr.io/letsencrypt/pebble:2.10.3 -config /pebble.json -dnsserver 203.0.113.53:53 >/dev/null
-docker cp -q pebble.json gluelb-pebble:/pebble.json; docker network connect --ip 10.80.0.40 gluelb-nodes gluelb-pebble; docker start gluelb-pebble >/dev/null
 for i in 50 51; do docker run -d --name gluelb-client-$i --network gluelb-pub --ip 203.0.113.$i --dns 203.0.113.53 nicolaka/netshoot:v0.13 sleep infinity >/dev/null; done
 echo ready

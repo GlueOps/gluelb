@@ -16,29 +16,31 @@ One VM per edge, with ports 80, 443 and 7000 open.
      cache-max-negative-ttl: 10
      cache-max-ttl: 60
    ```
-3. **Certificate** for `connect.e1.edge.example.com`, publicly trusted. Use a DNS-01 challenge, because the edge itself
-   uses port 80. Copy the full chain into
-   `/etc/gluelb`; symlinks out of it do not work in the container. When the files change, the edge restarts and open
-   connections drop.
-4. **Config** in `/etc/gluelb/edge.yaml`:
+3. **Config** in `/etc/gluelb/edge.yaml`:
    ```yaml
    zone: edge.example.com
    name: e1
    allowDomains: [captain.example.com]  # and everything below; "*" lets anyone in
    resolver: 127.0.0.1:53
-   tlsCert: /etc/gluelb/tls.crt
-   tlsKey: /etc/gluelb/tls.key
    # Optional, with their defaults:
    # metrics: ""  # e.g. 10.0.0.5:9180, a private address your Prometheus can reach
    dns: {minTTL: 30s}
    limits: {conns: 20000, connsPerSource: 500, connsPerCluster: 5000, lbsPerCluster: 16, idle: 15m}
    ```
    Hostnames outside `allowDomains` also work if they CNAME through a name inside it, so tenants can use their own domains.
-5. **Run it.** A restart policy is required: the edge exits when it cannot continue properly. Files must be owned by root.
+4. **Run it.** A restart policy is required: the edge exits when it cannot continue properly. Files must be owned by root.
    ```bash
    docker run -d --name gluelb --network host --restart unless-stopped --read-only --cap-drop ALL \
-     --cap-add NET_BIND_SERVICE -v /etc/gluelb:/etc/gluelb:ro ghcr.io/glueops/gluelb:VERSION edge
+     --cap-add NET_BIND_SERVICE -v /etc/gluelb:/etc/gluelb:ro -v gluelb:/var/lib/gluelb ghcr.io/glueops/gluelb:VERSION edge
    ```
+
+**Certificate.** Agents check that they reached the right edge, so it needs a certificate for `connect.e1.edge.example.com`. It
+gets and renews one from Let's Encrypt by itself, over port 80, and by running it you accept their
+[terms](https://letsencrypt.org/repository/). Keep the `gluelb` volume: without it every start requests a new certificate, and
+Let's Encrypt allows 5 a week. Each renewal, about every 2 months, restarts the edge and drops open connections.
+
+To use your own, set `tlsCert` and `tlsKey` to files in `/etc/gluelb`: the full chain, and no symlinks out of that directory. The
+edge restarts when they change.
 
 Upgrade edges before clusters. While an edge is down, a cluster upgrade waits on nodes that serve only through that edge.
 
