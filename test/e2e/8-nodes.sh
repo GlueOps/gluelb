@@ -5,7 +5,7 @@ until_is "ready to start" "cluster-a 203.0.113.50" 30 get $H; sleep 10 # the pre
 roll(){ ka -n gluelb rollout restart ds/gluelb-agent >/dev/null; ka -n gluelb rollout status ds/gluelb-agent --timeout=50s >/dev/null && ok "$1" || bad "$1: did not finish"; }
 probe $H a 45 run/roll & sleep 1; roll "agents upgraded"; wait; judge "during an upgrade" run/roll 200 3
 # With another load balancer's edge down, an upgrade must still go one node at a time. It waits for nodes that serve only
-# through that edge (see the README), so stop one that no node depends on alone; with 2 pods each on 3 nodes there is one.
+# through that edge (see docs/run-an-edge.md), so stop one that no node depends on alone; with 2 pods each on 3 nodes there is one.
 pods=$(ka get pods -A -l app.kubernetes.io/name=traefik -o jsonpath='{range .items[*]}{.spec.nodeName} {.metadata.namespace}{"\n"}{end}')
 alone=$(awk '{n[$1]++; ns[$1]=$2} END{for(i in n) if(n[i]==1) print ns[i]}' <<<"$pods")
 for ns in glueops-core-platform-traefik glueops-core-public-ingress-nginx; do grep -qx $ns <<<"$alone" || break; done

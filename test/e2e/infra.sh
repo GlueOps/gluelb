@@ -31,7 +31,7 @@ Z
 printf 'FROM alpine:3.25\nRUN apk add --no-cache bind bind-tools\nCOPY . /z\nCMD ["named","-g","-c","/z/named.conf","-u","root"]\n' > dns/Dockerfile
 docker build -q -t gluelb-dns:test dns >/dev/null
 docker run -d --name gluelb-dns --network gluelb-pub --ip 203.0.113.53 gluelb-dns:test >/dev/null; docker network connect --ip 10.80.0.250 gluelb-nodes gluelb-dns
-# The edges' resolver, with the settings the README gives. "Not found" lasts 15 minutes in the zones above, as on Route53.
+# The edges' resolver, with the settings docs/run-an-edge.md gives. "Not found" lasts 15 minutes in the zones above, as on Route53.
 mkdir -p unbound; { printf 'server:\n  interface: 0.0.0.0\n  access-control: 0.0.0.0/0 allow\n  module-config: "iterator"\n  cache-max-negative-ttl: 10\n  cache-max-ttl: 60\n'
 for z in captain-a.example.com captain-b.example.com edge.example.com tenant.example.net; do printf 'stub-zone:\n  name: %s\n  stub-addr: 203.0.113.53\n' $z; done; } > unbound/unbound.conf
 printf 'FROM alpine:3.25\nRUN apk add --no-cache unbound\nCOPY unbound.conf /etc/unbound/unbound.conf\nCMD ["unbound","-d"]\n' > unbound/Dockerfile
@@ -51,7 +51,7 @@ metrics: 0.0.0.0:9100
 limits: {connsPerSource: 20000, connsPerCluster: 20000}
 Z
   mkdir -p etc$e; cp edge$e.yaml etc$e/edge.yaml; cp e$e.crt etc$e/tls.crt; cp e$e.key etc$e/tls.key; chmod 644 etc$e/*
-  # The flags the README recommends.
+  # The flags docs/run-an-edge.md recommends.
   docker create --name gluelb-e$e --network gluelb-pub --ip 203.0.113.1$e --read-only --cap-drop ALL --cap-add NET_BIND_SERVICE --restart unless-stopped \
     -v "$PWD/etc$e":/etc/gluelb:ro gluelb:test edge >/dev/null
   docker network connect --ip 10.80.0.1$e gluelb-nodes gluelb-e$e; docker start gluelb-e$e >/dev/null
