@@ -5,13 +5,14 @@ import (
 	"io"
 	"net"
 	"net/netip"
+	"strings"
 	"testing"
 	"time"
 )
 
 func TestHeader(t *testing.T) {
-	h := Header{Src: netip.MustParseAddrPort("203.0.113.7:4242"), Dst: netip.MustParseAddrPort("198.51.100.1:443"), Target: "web-1.abc"}
-	b, err := h.Append(nil)
+	h := Header{Src: netip.MustParseAddrPort("203.0.113.7:4242"), Target: "web-1.abc"}
+	b, err := h.Bytes()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -26,8 +27,22 @@ func TestHeader(t *testing.T) {
 	}
 }
 
+func TestHeaderLimits(t *testing.T) {
+	v4 := netip.MustParseAddrPort("203.0.113.7:1")
+	for name, h := range map[string]Header{"IPv6": {Src: netip.MustParseAddrPort("[2001:db8::1]:1"), Target: "a"}, "long target": {Src: v4, Target: strings.Repeat("a", 256)}} {
+		if _, err := h.Bytes(); err == nil {
+			t.Error("accepted", name)
+		}
+	}
+	b, _ := Header{Src: v4, Target: "a.b"}.Bytes()
+	b[0]++
+	if _, err := Read(bytes.NewReader(b)); err == nil {
+		t.Error("accepted another version")
+	}
+}
+
 func FuzzRead(f *testing.F) {
-	b, _ := Header{Src: netip.MustParseAddrPort("1.2.3.4:5"), Dst: netip.MustParseAddrPort("6.7.8.9:10"), Target: "a.b"}.Append(nil)
+	b, _ := Header{Src: netip.MustParseAddrPort("1.2.3.4:5"), Target: "a.b"}.Bytes()
 	f.Add(b)
 	f.Fuzz(func(t *testing.T, b []byte) { Read(bytes.NewReader(b)) })
 }

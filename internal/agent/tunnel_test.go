@@ -225,7 +225,7 @@ func TestAgentDropsMisroutedConnections(t *testing.T) {
 	a := &Agent{id: "mine", pods: map[string][]string{"web-1": {"127.0.0.1:1"}}}
 	x, y := net.Pipe()
 	go func() {
-		b, _ := wire.Header{Src: netip.MustParseAddrPort("203.0.113.1:1"), Dst: netip.MustParseAddrPort("203.0.113.2:443"), Target: "web-1.theirs"}.Append(nil)
+		b, _ := wire.Header{Src: netip.MustParseAddrPort("203.0.113.1:1"), Target: "web-1.theirs"}.Bytes()
 		x.Write(b)
 	}()
 	done := make(chan struct{})
