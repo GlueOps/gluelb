@@ -1,0 +1,6 @@
+apiVersion: v2
+name: gluelb
+description: Public HTTPS for LoadBalancer Services through a shared pool of edge nodes
+type: application
+version: 0.0.0 # x-release-please-version
+appVersion: "0.0.0" # x-release-please-version

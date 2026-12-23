@@ -1,0 +1,14 @@
+{{- if and .Values.metrics.enabled .Values.metrics.podMonitor.enabled }}
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: gluelb
+  namespace: {{ .Release.Namespace }}
+  labels: {{- toYaml .Values.metrics.podMonitor.labels | nindent 4 }}
+spec:
+  selector:
+    matchExpressions:
+      - {key: app.kubernetes.io/name, operator: In, values: [gluelb-controller, gluelb-agent]}
+  podMetricsEndpoints:
+    - port: metrics
+{{- end }}

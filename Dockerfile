@@ -1,0 +1,12 @@
+# Compiles on the build machine's own architecture, which is much faster than emulating the target's.
+FROM --platform=$BUILDPLATFORM golang:1.26-alpine AS build
+ARG TARGETOS TARGETARCH
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /gluelb .
+FROM alpine:3.25
+RUN apk add --no-cache ca-certificates iproute2 nftables
+COPY --from=build /gluelb /usr/local/bin/gluelb
+ENTRYPOINT ["gluelb"]
