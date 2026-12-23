@@ -179,7 +179,7 @@ func TestAddingALoadBalancerKeepsConnections(t *testing.T) {
 	}
 }
 
-// The prototype signed one login and could never reconnect once it expired.
+// Signing once at startup is not enough: the agent could never reconnect after that login expired.
 func TestReconnectAfterLoginExpires(t *testing.T) {
 	old := identity.LoginTTL
 	identity.LoginTTL = time.Second
