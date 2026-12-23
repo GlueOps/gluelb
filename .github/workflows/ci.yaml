@@ -70,4 +70,4 @@ jobs:
         run: |
           set +e # show whatever exists
           for e in 1 2 3 4; do echo "::group::edge $e"; docker logs --tail 80 gluelb-e$e 2>&1; echo "::endgroup::"; done
-          for c in a b; do echo "::group::cluster $c"; tail -n 40 test/e2e/run/$c.log; export KUBECONFIG=test/e2e/run/$c.kubeconfig; kubectl get pods -A -o wide; kubectl -n gluelb logs deploy/gluelb-controller --tail 60; kubectl -n gluelb logs -l app.kubernetes.io/name=gluelb-agent --prefix --tail 60; echo "::endgroup::"; done
+          for c in a b; do echo "::group::cluster $c"; tail -n 40 test/e2e/run/$c.log; export KUBECONFIG=test/e2e/run/$c.kubeconfig; kubectl get pods -A -o wide; kubectl -n kube-system logs deploy/coredns --tail 40; kubectl -n gluelb logs deploy/gluelb-controller --tail 60; kubectl -n gluelb logs -l app.kubernetes.io/name=gluelb-agent --prefix --tail 60; echo "::endgroup::"; done
