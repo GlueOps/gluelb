@@ -17,4 +17,7 @@ for c in a b; do cx bash -c "for r in 1 2 3 4; do curl -sk -m 40 -o /dev/null -w
 for c in a b; do is "4 parallel 100 MB downloads from $c" "$(xargs < run/dl-$c)" "4 200 104857600"; done
 is "50 MB upload" "$(cx bash -c 'head -c 50000000 /dev/zero | curl -sk -m 30 -o /dev/null -w "%{http_code} %{size_upload}" --data-binary @- https://app.captain-b.example.com/')" "200 50000000"
 no_misroutes
+# Edge 4 is not in the pool yet.
+for e in 1 2 3; do is "startup check of e$e" "$(docker logs gluelb-e$e 2>&1 | grep -c 'startup check passed')" 1; done
+is "e4 says it is not in the pool" "$(docker logs gluelb-e4 2>&1 | grep -c 'clusters will not pick this edge')" 1
 echo "failures: $FAILS"
