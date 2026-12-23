@@ -303,7 +303,9 @@ func (a *Agent) handle(lb string, c net.Conn) {
 	c.SetReadDeadline(time.Now().Add(10 * time.Second))
 	h, err := wire.Read(c)
 	if err != nil {
-		slog.Debug("no header", "err", err)
+		if errors.Is(err, wire.ErrVersion) {
+			slog.Error("connection dropped", "err", err)
+		}
 		return
 	}
 	c.SetReadDeadline(time.Time{})

@@ -135,8 +135,8 @@ func (r *Router) handle(c net.Conn) (host string, alert byte, err error) {
 		release(r.ids, route.ID)
 		r.mu.Unlock()
 	}()
-	h := wire.Header{Src: c.RemoteAddr().(*net.TCPAddr).AddrPort(), Dst: c.LocalAddr().(*net.TCPAddr).AddrPort(), Target: route.Key()}
-	b, err := h.Append(nil)
+	h := wire.Header{Src: c.RemoteAddr().(*net.TCPAddr).AddrPort(), Target: route.Key()}
+	b, err := h.Bytes()
 	if err != nil {
 		return host, alertInternalError, err
 	}
