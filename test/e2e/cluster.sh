@@ -30,6 +30,11 @@ Z
 if [ $c = b ]; then helm upgrade --install calico tigera-operator --repo https://repo.gpkg.io/repository/helm-tigera --version v3.31.4 -n tigera-operator --create-namespace -f calico-values.yaml >/dev/null; fi
 for i in $(seq 12); do kubectl wait --for=condition=Ready node --all --timeout=8s >/dev/null 2>&1 && break; say "waiting for nodes"; done
 say "nodes ready"
+# CoreDNS may have started before its settings above arrived, and its own reload does not always pick them up.
+kubectl -n kube-system rollout restart deploy/coredns >/dev/null; kubectl -n kube-system rollout status deploy/coredns --timeout=60s >/dev/null
+dns=$(kubectl -n kube-system get svc kube-dns -o jsonpath='{.spec.clusterIP}')
+for i in $(seq 30); do docker exec k3d-$n-server-0 nslookup connect.e1.edge.example.com $dns 2>/dev/null | grep -q 10.80.0.11 && break; [ $i = 30 ] && { say "the cluster's DNS does not know the test zones"; kubectl -n kube-system logs deploy/coredns --tail=20; exit 1; }; sleep 1; done
+say "cluster DNS ready"
 wait $imp
 kubectl create ns gluelb >/dev/null; kubectl -n gluelb create configmap edge-ca --from-file=ca.crt=run/ca.crt.all >/dev/null
 cat > run/edge-$c.yaml <<Z
