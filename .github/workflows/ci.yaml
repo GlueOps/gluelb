@@ -18,8 +18,19 @@ jobs:
   unit:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      GO_CACHE: /home/runner/go-cache
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.GO_CACHE }}
+          key: go-${{ hashFiles('go.sum', 'go.sh', '.github/workflows/ci.yaml') }}
+      - name: Prepare the cache
+        run: |
+          mkdir -p "$GO_CACHE/cache"
+          # Go deletes build results it has not used for 5 days, and a restored cache keeps its old dates.
+          find "$GO_CACHE/cache" -type f -exec touch {} +
       - name: Format and vet
         run: |
           test -z "$(docker run --rm -v "$PWD":/w -w /w golang:1.26-alpine gofmt -l . | tee /dev/stderr)"
@@ -31,7 +42,7 @@ jobs:
       - name: Network rules
         run: |
           ./go.sh test -c -o net.test ./internal/agent
-          docker build -q -t gluelb:net .
+          docker build -q -t gluelb:net --target runtime . # only the tools; the test binary is mounted
           docker run --rm --read-only --cap-drop ALL --cap-add NET_ADMIN -e NET_TEST=1 -v "$PWD/net.test":/net.test:ro --entrypoint /net.test gluelb:net -test.run NetworkRules -test.v
       - name: Chart
         run: |
