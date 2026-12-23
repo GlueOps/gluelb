@@ -11,6 +11,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"path/filepath"
 	"sync"
 	"syscall"
 	"time"
@@ -245,6 +246,35 @@ func Run(ctx context.Context, cfg *Config) error {
 	if err := metrics.Serve(cfg.Metrics, collectors...); err != nil {
 		return err
 	}
+	errc := make(chan error, 4)
+	port80 := &challenges{answers: map[string]string{}}
+	web := &http.Server{Addr: net.JoinHostPort(cfg.Listen, "80"), Handler: port80, ReadTimeout: 10 * time.Second, WriteTimeout: 10 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 16 << 10}
+	defer web.Close()
+	go func() { errc <- web.ListenAndServe() }()
+	var iss *issuer
+	if cfg.TLSCert == "" {
+		cfg.TLSCert = filepath.Join(cfg.DataDir, "tls.pem")
+		cfg.TLSKey = cfg.TLSCert
+		var err error
+		if iss, err = newIssuer(cfg, port80); err != nil {
+			return err
+		}
+		if valid, _ := iss.left(); valid <= 0 {
+			got := make(chan error, 1)
+			go func() { got <- iss.ensure(ctx) }()
+			select {
+			case err := <-errc: // port 80 is taken
+				return err
+			case err := <-got:
+				if ctx.Err() != nil {
+					return nil
+				}
+				if err != nil {
+					return err
+				}
+			}
+		}
+	}
 	exp, err := certExpiry(cfg)
 	if err != nil {
 		return err
@@ -260,13 +290,14 @@ func Run(ctx context.Context, cfg *Config) error {
 	if err != nil {
 		return err
 	}
-	web := &http.Server{Addr: net.JoinHostPort(cfg.Listen, "80"), Handler: r, ReadTimeout: 10 * time.Second, WriteTimeout: 10 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 16 << 10}
 	// One lifecycle: if any part stops, the whole process does, so tunnels and routing never disagree.
-	errc := make(chan error, 4)
+	port80.ready(r)
 	go func() { errc <- r.Serve(l) }()
-	go func() { errc <- web.ListenAndServe() }()
 	go func() { tun.Run(ctx); errc <- errors.New("tunnel server stopped") }()
 	go func() { errc <- waitForNewCert(ctx, cfg, 10*time.Second) }()
+	if iss != nil {
+		go iss.renew(ctx)
+	}
 	var fds syscall.Rlimit
 	if err := syscall.Getrlimit(syscall.RLIMIT_NOFILE, &fds); err == nil && fds.Cur < uint64(4*cfg.Limits.Conns) {
 		slog.Warn("file descriptor limit is too low for limits.conns", "limit", fds.Cur, "need", 4*cfg.Limits.Conns)
@@ -279,7 +310,6 @@ func Run(ctx context.Context, cfg *Config) error {
 		return err
 	case <-ctx.Done():
 		l.Close()
-		web.Close()
 		return nil
 	}
 }

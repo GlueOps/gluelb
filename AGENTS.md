@@ -37,6 +37,7 @@ and the chart to GHCR. Releases are immutable: fix a bad one with a new version.
 - Every misroute check in the agent and the tests stays, even if it looks redundant.
 
 ## Decisions
+- Edges get their certificate over HTTP-01. frps reads it only at startup, so a renewal restarts the edge; accepted.
 - frp is embedded for now; replacing it later would break installed agents. No UDP. TLS is never terminated at the edge.
 - One edge per load balancer, random then sticky; extra ones stay pending. No automatic failover and no floating IPs: only
   removing an edge's SRV record moves load balancers.

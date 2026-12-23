@@ -32,6 +32,12 @@ func TestLoadConfig(t *testing.T) {
 			t.Errorf("%q: %v", in, err)
 		}
 	}
+	if _, err := load(strings.Replace(base, "tlsKey: k\n", "", 1) + "name: e1\nallowDomains: ['*']\n"); err == nil {
+		t.Error("a certificate without its key was accepted")
+	}
+	if _, err := load(strings.Replace(base, "tlsCert: c\ntlsKey: k\n", "", 1) + "name: e1\nallowDomains: ['*']\n"); err != nil {
+		t.Error("a certificate should be optional:", err)
+	}
 	if _, err := load(strings.Replace(base, ":53", "", 1) + "name: e1\nallowDomains: ['*']\n"); err == nil {
 		t.Error("a resolver without a port was accepted")
 	}

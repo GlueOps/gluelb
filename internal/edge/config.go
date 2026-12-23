@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"golang.org/x/crypto/acme"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/validation"
 	"sigs.k8s.io/yaml"
@@ -16,16 +17,18 @@ import (
 )
 
 type Config struct {
-	Zone         string   `json:"zone"`         // shared by all edges, e.g. edge.example.com
-	Name         string   `json:"name"`         // this edge, e.g. e1
-	AllowDomains []string `json:"allowDomains"` // served if a hostname's DNS passes through one of these; "*" allows any
-	Resolver     string   `json:"resolver"`     // ip:port of a recursive resolver
-	Listen       string   `json:"listen"`       // address for ports 80 and 443
-	TunnelPort   int      `json:"-"`
-	TLSCert      string   `json:"tlsCert"`
-	TLSKey       string   `json:"tlsKey"`
-	Metrics      string   `json:"metrics"` // ip:port for Prometheus metrics, off if empty
-	DNS          struct {
+	Zone          string   `json:"zone"`         // shared by all edges, e.g. edge.example.com
+	Name          string   `json:"name"`         // this edge, e.g. e1
+	AllowDomains  []string `json:"allowDomains"` // served if a hostname's DNS passes through one of these; "*" allows any
+	Resolver      string   `json:"resolver"`     // ip:port of a recursive resolver
+	Listen        string   `json:"listen"`       // address for ports 80 and 443
+	TunnelPort    int      `json:"-"`
+	TLSCert       string   `json:"tlsCert"` // with tlsKey: your own certificate, instead of an automatic one
+	TLSKey        string   `json:"tlsKey"`
+	DataDir       string   `json:"dataDir"` // where the automatic certificate is kept
+	ACMEDirectory string   `json:"acmeDirectory"`
+	Metrics       string   `json:"metrics"` // ip:port for Prometheus metrics, off if empty
+	DNS           struct {
 		MinTTL metav1.Duration `json:"minTTL"`
 	} `json:"dns"`
 	Limits struct {
@@ -42,7 +45,7 @@ func LoadConfig(path string) (*Config, error) {
 	if err != nil {
 		return nil, err
 	}
-	c := &Config{Listen: "0.0.0.0", TunnelPort: names.TunnelPort}
+	c := &Config{Listen: "0.0.0.0", TunnelPort: names.TunnelPort, DataDir: "/var/lib/gluelb", ACMEDirectory: acme.LetsEncryptURL}
 	c.DNS.MinTTL.Duration = 30 * time.Second
 	c.Limits.Conns = 20000
 	c.Limits.ConnsPerSource = 500
@@ -52,8 +55,11 @@ func LoadConfig(path string) (*Config, error) {
 	if err := yaml.UnmarshalStrict(b, c); err != nil {
 		return nil, err
 	}
-	if c.Zone == "" || c.Name == "" || c.Resolver == "" || c.TLSCert == "" || c.TLSKey == "" {
-		return nil, errors.New("zone, name, resolver, tlsCert and tlsKey are required")
+	if c.Zone == "" || c.Name == "" || c.Resolver == "" {
+		return nil, errors.New("zone, name and resolver are required")
+	}
+	if (c.TLSCert == "") != (c.TLSKey == "") {
+		return nil, errors.New("set both tlsCert and tlsKey, or neither to get a certificate automatically")
 	}
 	if len(c.AllowDomains) == 0 {
 		return nil, errors.New(`allowDomains is empty, so nothing would be served; use "*" to allow any domain`)
@@ -76,3 +82,6 @@ func LoadConfig(path string) (*Config, error) {
 	}
 	return c, nil
 }
+
+// connectName is where agents connect, and the name on the certificate.
+func (c *Config) connectName() string { return "connect." + c.Name + "." + c.Zone }

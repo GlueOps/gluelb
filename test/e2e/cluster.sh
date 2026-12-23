@@ -31,7 +31,7 @@ if [ $c = b ]; then helm upgrade --install calico tigera-operator --repo https:/
 for i in $(seq 12); do kubectl wait --for=condition=Ready node --all --timeout=8s >/dev/null 2>&1 && break; say "waiting for nodes"; done
 say "nodes ready"
 wait $imp
-kubectl create ns gluelb >/dev/null; kubectl -n gluelb create configmap edge-ca --from-file=ca.crt=run/ca.crt >/dev/null
+kubectl create ns gluelb >/dev/null; kubectl -n gluelb create configmap edge-ca --from-file=ca.crt=run/ca.crt.all >/dev/null
 cat > run/edge-$c.yaml <<Z
 zone: edge.example.com
 caConfigMap: edge-ca
