@@ -15,7 +15,7 @@ ns A 203.0.113.53'
 for z in captain-a captain-b; do echo "$soa" > dns/$z; done
 { echo "$soa"; echo 'shop CNAME public-v2.captain-a.example.com.'; } > dns/tenant
 for v in nodes pub; do { echo "$soa"; for e in 1 2 3; do echo "_gluelb._tcp SRV 0 0 7000 connect.e$e"; done
-  for e in 1 2 3 4; do echo "connect.e$e A 10.80.0.1$e"; [ $v = nodes ] && echo "*.e$e A 10.80.0.1$e" || echo "*.e$e A 203.0.113.1$e"; done; } > dns/edge-$v; done
+  for e in 1 2 3 4; do [ $v = nodes ] && echo "*.e$e A 10.80.0.1$e" || echo "*.e$e A 203.0.113.1$e"; done; } > dns/edge-$v; done
 cat > dns/named.conf <<Z
 key captain-a { algorithm hmac-sha256; secret "$(cat tsig-a)"; };
 key captain-b { algorithm hmac-sha256; secret "$(cat tsig-b)"; };

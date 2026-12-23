@@ -43,21 +43,23 @@ type Resolver struct {
 
 func NewResolver(cfg *Config) *Resolver {
 	r := &Resolver{cfg: cfg, cache: map[string]cached{}}
-	// Always through the configured resolver: it discards records a name server returns for domains it does not own,
-	// which a stranger could otherwise use to forge a way into an allowed domain.
-	r.query = func(host string) (*dns.Msg, error) {
-		m := new(dns.Msg)
-		m.SetQuestion(dns.Fqdn(host), dns.TypeA)
-		m.SetEdns0(1232, false)
-		c := &dns.Client{Timeout: 2 * time.Second}
-		a, _, err := c.Exchange(m, cfg.Resolver)
-		if err == nil && a.Truncated {
-			c.Net = "tcp"
-			a, _, err = c.Exchange(m, cfg.Resolver)
-		}
-		return a, err
-	}
+	r.query = func(host string) (*dns.Msg, error) { return r.ask(host, dns.TypeA) }
 	return r
+}
+
+// ask always goes through the configured resolver: it discards records a name server returns for domains it does not own,
+// which a stranger could otherwise use to forge a way into an allowed domain.
+func (r *Resolver) ask(host string, qtype uint16) (*dns.Msg, error) {
+	m := new(dns.Msg)
+	m.SetQuestion(dns.Fqdn(host), qtype)
+	m.SetEdns0(1232, false)
+	c := &dns.Client{Timeout: 2 * time.Second}
+	a, _, err := c.Exchange(m, r.cfg.Resolver)
+	if err == nil && a.Truncated {
+		c.Net = "tcp"
+		a, _, err = c.Exchange(m, r.cfg.Resolver)
+	}
+	return a, err
 }
 
 func (r *Resolver) Lookup(host string) Route {

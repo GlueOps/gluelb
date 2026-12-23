@@ -1,9 +1,8 @@
 # Run an edge
 One VM per edge, with ports 80, 443 and 7000 open.
 
-1. **DNS.** Agents find the pool through the SRV records, so adding an edge needs no change in any cluster:
+1. **DNS.** Two records. Agents find the edges through the SRV records, so adding an edge needs no change in any cluster:
    ```
-   connect.e1.edge.example.com    A    <ip>
    *.e1.edge.example.com          A    <ip>
    _gluelb._tcp.edge.example.com SRV  0 0 7000 connect.e1.edge.example.com.
    ```
@@ -15,7 +14,10 @@ One VM per edge, with ports 80, 443 and 7000 open.
    ```
    Set `zone`, `name` and `allowDomains` in `edge.yaml`. Hostnames outside `allowDomains` also work if they CNAME through a
    name inside it, so tenants can use their own domains.
-3. **Start it:** `docker compose up -d`, then `docker compose logs -f edge`. It is done at `edge ready`.
+3. **Start it:** `docker compose up -d`, then `docker compose logs -f edge`. The edge checks its
+   own setup and says what is wrong; you are done when you see `edge ready` and `startup check passed`. It
+   cannot see your provider's firewall, so check from another machine that ports 80, 443 and 7000 are open:
+   `nc -zv <ip> 7000`.
 
 To change a setting, edit `edge.yaml` and run `docker compose restart edge`. To upgrade, download `compose.yaml` again and run
 `docker compose up -d`.
@@ -38,8 +40,17 @@ gets and renews one from Let's Encrypt by itself, over port 80, and by running i
 [terms](https://letsencrypt.org/repository/). Keep the `gluelb_data` volume: without it every start requests a new certificate, and
 Let's Encrypt allows 5 a week. Each renewal, about every 2 months, restarts the edge and drops open connections.
 
-To use your own, mount a directory with the full chain and the key into the container, and set `tlsCert` and `tlsKey` to the two
-files. Mount the directory, not the files, and use no symlinks out of it. The edge restarts when they change.
+To use your own, put the full chain and the key in a directory next to `compose.yaml`, set `tlsCert: /certs/tls.crt` and
+`tlsKey: /certs/tls.key`, and mount it in a `compose.override.yaml`, which upgrades leave alone:
+```yaml
+services:
+  edge:
+    volumes: [./certs:/certs:ro]
+```
+Use no symlinks out of that directory. The edge restarts when the files change.
+
+**Permissions.** The container cannot read files that only another user can. If a key or `edge.yaml` is private, make root its
+owner: `sudo chown root: <file>`.
 
 Upgrade edges before clusters. While an edge is down, a cluster upgrade waits on nodes that serve only through that edge.
 

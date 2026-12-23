@@ -252,6 +252,9 @@ func Run(ctx context.Context, cfg *Config) error {
 	defer web.Close()
 	go func() { errc <- web.ListenAndServe() }()
 	var iss *issuer
+	res := NewResolver(cfg)
+	dnsReady := make(chan struct{})
+	go newChecker(cfg, res, port80).watch(ctx, 5*time.Second, dnsReady)
 	if cfg.TLSCert == "" {
 		cfg.TLSCert = filepath.Join(cfg.DataDir, "tls.pem")
 		cfg.TLSKey = cfg.TLSCert
@@ -261,7 +264,14 @@ func Run(ctx context.Context, cfg *Config) error {
 		}
 		if valid, _ := iss.left(); valid <= 0 {
 			got := make(chan error, 1)
-			go func() { got <- iss.ensure(ctx) }()
+			go func() {
+				// Without an address every attempt would fail and count towards the limits.
+				select {
+				case <-dnsReady:
+				case <-ctx.Done():
+				}
+				got <- iss.ensure(ctx)
+			}()
 			select {
 			case err := <-errc: // port 80 is taken
 				return err
@@ -280,7 +290,6 @@ func Run(ctx context.Context, cfg *Config) error {
 		return err
 	}
 	mCert.Set(float64(exp.Unix()))
-	res := NewResolver(cfg)
 	tun, err := NewTunnels(cfg, res)
 	if err != nil {
 		return err
