@@ -20,11 +20,13 @@ import (
 
 	"github.com/glueops/gluelb/internal/identity"
 	"github.com/glueops/gluelb/internal/kube"
+	"github.com/glueops/gluelb/internal/metrics"
 	"github.com/glueops/gluelb/internal/names"
 )
 
 type Config struct {
 	Zone, Namespace, Secret string
+	MetricsAddr             string
 	CreateKey               bool
 	Select                  kube.Selector
 	Interval                time.Duration
@@ -49,6 +51,9 @@ type said struct {
 const repeatAfter = 30 * time.Minute
 
 func Run(ctx context.Context, cfg Config, kc kubernetes.Interface) error {
+	if err := metrics.Serve(cfg.MetricsAddr, collectors...); err != nil {
+		return err
+	}
 	seed, err := EnsureKey(ctx, kc, cfg.Namespace, cfg.Secret, cfg.CreateKey)
 	if err != nil {
 		return err
@@ -101,6 +106,7 @@ func (c *controller) refreshPool(ctx context.Context) {
 		slog.Info("edge pool", "edges", edges)
 		c.pool = edges
 	}
+	mEdges.Set(float64(len(c.pool)))
 }
 
 func (c *controller) say(s *corev1.Service, kind, reason, text string) {
@@ -153,6 +159,8 @@ func (c *controller) reconcile(ctx context.Context, svcs []*corev1.Service) {
 		}
 	}
 	if len(c.pool) == 0 {
+		mLBs.WithLabelValues("assigned").Set(0)
+		mLBs.WithLabelValues("pending").Set(float64(len(lbs)))
 		for _, s := range byName {
 			c.say(s, corev1.EventTypeWarning, "NoEdges", "no edges found in DNS at _gluelb._tcp."+c.cfg.Zone)
 		}
@@ -173,6 +181,8 @@ func (c *controller) reconcile(ctx context.Context, svcs []*corev1.Service) {
 		return strings.Compare(a.Name, b.Name)
 	})
 	edges, pending := assign(lbs, c.pool)
+	mLBs.WithLabelValues("assigned").Set(float64(len(lbs) - len(pending)))
+	mLBs.WithLabelValues("pending").Set(float64(len(pending)))
 	for _, lb := range lbs {
 		s := byName[lb.Name]
 		if why := pending[lb.Name]; why != "" {

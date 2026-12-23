@@ -8,13 +8,23 @@ Written GlueLB in prose, `gluelb` everywhere else.
 - `internal/identity` cluster ID and signed logins; `internal/names` public hostname format (stable: users' DNS depends on it)
 - `internal/wire` header between edge and agent; `internal/edge` DNS routing, embedded frps, ports 80/443
 - `internal/agent` embedded frpc, connects to pods with `IP_TRANSPARENT`; `internal/controller` picks edges, writes Service status
+- `internal/metrics` serves Prometheus metrics; each role lists its own in `metrics.go`
 - `chart/` Helm chart; `test/e2e/` full test with fake DNS, k3d (flannel and Calico), external-dns, cert-manager and Pebble
 
 ## Build and test (Docker only)
 - `./go.sh test ./...` and `GO_IMAGE=golang:1.26-trixie ./go.sh test -race ./...`
 - Network rules (otherwise skipped): `./go.sh test -c -o net.test ./internal/agent`, then run `net.test -test.run NetworkRules`
   with `NET_TEST=1` in the gluelb image with `--cap-add NET_ADMIN`
-- `test/e2e/run.sh` (about 8 minutes, also needs k3d, kubectl, helm; one run at a time per Docker host), then `test/e2e/down.sh`
+- `test/e2e/run.sh` (about 10 minutes, also needs k3d, kubectl, helm; one run at a time per Docker host), then `test/e2e/down.sh`
+
+- When to run what: unit tests for every change. The full suite is slow, so run it before a release or after changing routing,
+  tunnels or network rules, not after every edit. CI does the same: `gh workflow run ci` starts it by hand.
+- `test/e2e/9-load.sh` is a manual load test (`CONNS=19500 SECS=40` for a big run), only for changes to connection handling.
+  It needs the clusters that `run.sh` leaves up.
+
+## Releases
+release-please opens a release PR from the Conventional Commits on `main`; merging it tags `vX.Y.Z`, which publishes the image
+and the chart to GHCR. Releases are immutable: fix a bad one with a new version. Upgrade edges before clusters.
 
 ## Rules
 - Never clear a published address: external-dns may delete the user's DNS records.

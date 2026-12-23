@@ -15,6 +15,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/glueops/gluelb/internal/metrics"
 	"github.com/glueops/gluelb/internal/names"
 	"github.com/glueops/gluelb/internal/wire"
 )
@@ -83,6 +84,7 @@ func (r *Router) Serve(l net.Listener) error {
 		}
 		r.mu.Unlock()
 		if !ok {
+			mConns.WithLabelValues("limit").Inc()
 			c.Close()
 			continue
 		}
@@ -107,14 +109,17 @@ func (r *Router) handle(c net.Conn) (host string, alert byte, err error) {
 	c.SetReadDeadline(time.Now().Add(5 * time.Second))
 	host, hello := peek(c)
 	if host == "" {
+		mConns.WithLabelValues("no_server_name").Inc()
 		return "", alertUnrecognizedName, errors.New("no server name")
 	}
 	c.SetReadDeadline(time.Time{})
 	route, up, err := r.connect(host)
 	if err != nil {
 		if route.Problem != "" {
+			mConns.WithLabelValues("dns").Inc()
 			return host, alertUnrecognizedName, err
 		}
+		mConns.WithLabelValues("no_tunnel").Inc()
 		return host, alertInternalError, err
 	}
 	defer up.Close()
@@ -122,6 +127,7 @@ func (r *Router) handle(c net.Conn) (host string, alert byte, err error) {
 	ok := acquire(r.ids, route.ID, r.cfg.Limits.ConnsPerCluster)
 	r.mu.Unlock()
 	if !ok {
+		mConns.WithLabelValues("limit").Inc()
 		return host, alertInternalError, errors.New("cluster connection limit reached")
 	}
 	defer func() {
@@ -137,7 +143,18 @@ func (r *Router) handle(c net.Conn) (host string, alert byte, err error) {
 	if _, err := up.Write(append(b, hello...)); err != nil {
 		return host, alertInternalError, err
 	}
-	wire.Pipe(c, up, r.cfg.Limits.Idle.Duration)
+	mConns.WithLabelValues("served").Inc()
+	mActive.Inc()
+	defer mActive.Dec()
+	in, out := mBytes.WithLabelValues("in"), mBytes.WithLabelValues("out")
+	in.Add(float64(len(hello)))
+	wire.Pipe(c, up, r.cfg.Limits.Idle.Duration, func(toVisitor bool, n int) {
+		if toVisitor {
+			out.Add(float64(n))
+		} else {
+			in.Add(float64(n))
+		}
+	})
 	return host, 0, nil
 }
 
@@ -225,6 +242,14 @@ func (r *Router) ServeHTTP(w http.ResponseWriter, q *http.Request) {
 }
 
 func Run(ctx context.Context, cfg *Config) error {
+	if err := metrics.Serve(cfg.Metrics, collectors...); err != nil {
+		return err
+	}
+	exp, err := certExpiry(cfg)
+	if err != nil {
+		return err
+	}
+	mCert.Set(float64(exp.Unix()))
 	res := NewResolver(cfg)
 	tun, err := NewTunnels(cfg, res)
 	if err != nil {

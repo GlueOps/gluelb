@@ -53,7 +53,7 @@ func TestPipe(t *testing.T) {
 	c1, c2 := tcpPair(t)
 	s1, s2 := tcpPair(t)
 	done := make(chan struct{})
-	go func() { Pipe(c2, s1, 300*time.Millisecond); close(done) }()
+	go func() { Pipe(c2, s1, 300*time.Millisecond, nil); close(done) }()
 	// One direction stays busy for longer than idle; the quiet direction must not end the connection.
 	go func() {
 		for range 8 {

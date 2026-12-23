@@ -171,6 +171,7 @@ func (a *Agent) syncTunnels(want, hosts map[string][]string) {
 			slog.Info("withdrawn", "edge", edge)
 			t.svc.Close()
 			delete(a.tunnels, edge)
+			mTunnel.DeleteLabelValues(edge)
 		}
 	}
 	for _, edge := range slices.Sorted(maps.Keys(want)) {

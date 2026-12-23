@@ -51,13 +51,13 @@ func run(ctx context.Context) error {
 	}
 	switch os.Args[1] {
 	case "agent":
-		return agent.Run(ctx, agent.Config{Zone: zone, Node: os.Getenv("NODE"), NodeIP: os.Getenv("NODE_IP"), Select: sel, KeyFile: "/key/" + kube.SeedKey, CAFile: env("CA_FILE", "/etc/ssl/certs/ca-certificates.crt")}, kc)
+		return agent.Run(ctx, agent.Config{Zone: zone, Node: os.Getenv("NODE"), NodeIP: os.Getenv("NODE_IP"), Select: sel, KeyFile: "/key/" + kube.SeedKey, CAFile: env("CA_FILE", "/etc/ssl/certs/ca-certificates.crt"), MetricsAddr: os.Getenv("METRICS_ADDR")}, kc)
 	case "controller":
 		every, err := time.ParseDuration(env("POLL_INTERVAL", "15s"))
 		if err != nil {
 			return fmt.Errorf("POLL_INTERVAL: %w", err)
 		}
-		return controller.Run(ctx, controller.Config{Zone: zone, Namespace: os.Getenv("POD_NAMESPACE"), Secret: env("KEY_SECRET", "gluelb-key"), CreateKey: os.Getenv("CREATE_KEY") == "true", Select: sel, Interval: every}, kc)
+		return controller.Run(ctx, controller.Config{Zone: zone, Namespace: os.Getenv("POD_NAMESPACE"), Secret: env("KEY_SECRET", "gluelb-key"), CreateKey: os.Getenv("CREATE_KEY") == "true", Select: sel, Interval: every, MetricsAddr: os.Getenv("METRICS_ADDR")}, kc)
 	}
 	return fmt.Errorf("unknown command %q", os.Args[1])
 }

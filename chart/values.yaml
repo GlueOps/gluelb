@@ -35,5 +35,14 @@ agent:
   resources:
     requests: {cpu: 50m, memory: 64Mi}
 
+# Prometheus metrics. The agents use the node's network, so theirs are reachable on each node's IP at port 27072, without
+# authentication: allow it only from your Prometheus.
+metrics:
+  enabled: false
+  # Needs the Prometheus Operator. Labels must match your Prometheus's podMonitorSelector.
+  podMonitor:
+    enabled: false
+    labels: {}
+
 # Extra environment variables for both workloads.
 env: {}

@@ -24,6 +24,7 @@ type Config struct {
 	TunnelPort   int      `json:"-"`
 	TLSCert      string   `json:"tlsCert"`
 	TLSKey       string   `json:"tlsKey"`
+	Metrics      string   `json:"metrics"` // ip:port for Prometheus metrics, off if empty
 	DNS          struct {
 		MinTTL metav1.Duration `json:"minTTL"`
 	} `json:"dns"`

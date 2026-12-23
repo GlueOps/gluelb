@@ -85,6 +85,11 @@ func (r *Resolver) refresh(host string) Route {
 	v, _, _ := r.flight.Do(host, func() (any, error) {
 		now := time.Now()
 		route, ttl, err := r.resolve(host)
+		if err != nil {
+			mDNS.WithLabelValues("error").Inc()
+		} else {
+			mDNS.WithLabelValues("ok").Inc()
+		}
 		r.mu.Lock()
 		defer r.mu.Unlock()
 		old, had := r.cache[host]

@@ -65,7 +65,8 @@ func Read(r io.Reader) (Header, error) {
 }
 
 // Pipe copies both ways until both sides finish, either fails, or nothing moves in either direction for idle.
-func Pipe(a, b net.Conn, idle time.Duration) {
+// count, if set, is told about every chunk written to a (toA) or to b.
+func Pipe(a, b net.Conn, idle time.Duration, count func(toA bool, n int)) {
 	var last atomic.Int64
 	last.Store(time.Now().UnixNano())
 	done := make(chan struct{}, 2)
@@ -84,6 +85,9 @@ func Pipe(a, b net.Conn, idle time.Duration) {
 					return
 				}
 				last.Store(time.Now().UnixNano())
+				if count != nil {
+					count(dst == a, n)
+				}
 			}
 			if err == nil {
 				continue

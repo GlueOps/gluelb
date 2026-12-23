@@ -29,7 +29,13 @@ spec:
             {{- if .Values.caConfigMap }}
             - {name: CA_FILE, value: /ca/ca.crt}
             {{- end }}
+            {{- if .Values.metrics.enabled }}
+            - {name: METRICS_ADDR, value: "$(NODE_IP):27072"}
+            {{- end }}
             {{- include "gluelb.env" . | nindent 12 }}
+          {{- if .Values.metrics.enabled }}
+          ports: [{name: metrics, containerPort: 27072}]
+          {{- end }}
           # A new agent is ready once a tunnel connects, or if its DNS records do not exist yet, so an upgrade that cannot
           # connect stops at the first node.
           readinessProbe: {httpGet: {host: 127.0.0.1, port: 27071}, periodSeconds: 3, failureThreshold: 2}

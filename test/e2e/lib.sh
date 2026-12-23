@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 cd "$(dirname "${BASH_SOURCE[0]}")"; set +m
 ka(){ kubectl --kubeconfig run/a.kubeconfig "$@"; }; kb(){ kubectl --kubeconfig run/b.kubeconfig "$@"; }
 cx(){ docker exec -i gluelb-client-${C:-50} "$@"; }

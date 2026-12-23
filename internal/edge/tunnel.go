@@ -161,6 +161,9 @@ func (t *Tunnels) hook(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if err != nil {
+		if q.Op == "Login" {
+			mLogins.WithLabelValues("refused").Inc()
+		}
 		slog.Warn("rejected", "op", q.Op, "reason", err)
 		res = &plugin.Response{Reject: true, RejectReason: err.Error()}
 	}
@@ -189,6 +192,7 @@ func (t *Tunnels) login(raw []byte) (*plugin.Response, error) {
 	}
 	// Later hooks see these metas instead of what the client sent.
 	c.Metas = map[string]string{"id": id}
+	mLogins.WithLabelValues("accepted").Inc()
 	slog.Info("cluster connected", "id", id, "node", c.User, "from", c.ClientAddress)
 	return &plugin.Response{Content: c}, nil
 }
@@ -254,6 +258,7 @@ func (t *Tunnels) newProxy(raw []byte) (*plugin.Response, error) {
 		t.active[key] = map[string]bool{}
 	}
 	t.active[key][c.ProxyName] = true
+	mLBs.Set(float64(len(t.active)))
 	// Rebuild the message so nothing else the client asked for gets through.
 	p := c.NewProxy
 	c.NewProxy = plugin.NewProxyContent{}.NewProxy
@@ -271,6 +276,7 @@ func (t *Tunnels) closeProxy(raw []byte) *plugin.Response {
 				delete(t.active, k)
 			}
 		}
+		mLBs.Set(float64(len(t.active)))
 		t.mu.Unlock()
 	}
 	return &plugin.Response{Unchange: true}

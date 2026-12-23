@@ -39,6 +39,7 @@ namespaces: [glueops-core-public-traefik, glueops-core-platform-traefik, glueops
 default: $def
 image: {repository: docker.io/library/gluelb, tag: test, pullPolicy: Never}
 env: {POLL_INTERVAL: 3s}
+metrics: {enabled: true}
 Z
 helm upgrade --install gluelb ../../chart -n gluelb -f run/edge-$c.yaml >/dev/null
 tv(){ cat <<Z

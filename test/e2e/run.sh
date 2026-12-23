@@ -1,5 +1,5 @@
 #!/bin/bash
-# Full end-to-end run from nothing, about 9 minutes. Needs Docker, k3d, kubectl and helm. ./down.sh cleans up.
+# Full end-to-end run from nothing, about 10 minutes. Needs Docker, k3d, kubectl and helm. ./down.sh cleans up.
 # Names are fixed (gluelb-*), so run only one at a time per Docker host.
 cd "$(dirname "$0")"; ./down.sh; mkdir -p run
 docker build -q -t gluelb:test ../.. >/dev/null || exit 1

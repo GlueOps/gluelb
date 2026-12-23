@@ -27,6 +27,7 @@ import (
 
 	"github.com/glueops/gluelb/internal/identity"
 	"github.com/glueops/gluelb/internal/kube"
+	"github.com/glueops/gluelb/internal/metrics"
 	"github.com/glueops/gluelb/internal/names"
 	"github.com/glueops/gluelb/internal/wire"
 )
@@ -43,6 +44,7 @@ const (
 
 type Config struct {
 	Zone, Node, NodeIP, CAFile, KeyFile string
+	MetricsAddr                         string
 	Select                              kube.Selector
 }
 
@@ -74,6 +76,9 @@ func Run(ctx context.Context, cfg Config, kc kubernetes.Interface) error {
 	}
 	if _, err := os.Stat(cfg.CAFile); err != nil {
 		return fmt.Errorf("CA file: %w", err)
+	}
+	if err := metrics.Serve(cfg.MetricsAddr, collectors...); err != nil {
+		return err
 	}
 	teardownNetwork()
 	defer teardownNetwork()
@@ -122,6 +127,7 @@ func Run(ctx context.Context, cfg Config, kc kubernetes.Interface) error {
 		// Only a new agent has to prove itself. If an edge outage made running agents unready, Kubernetes would replace all
 		// of them at once in the next upgrade. Without network rules there are no tunnels, which would count as success.
 		connected = connected || networkOK && a.anyRunning()
+		a.report(networkOK)
 		a.ready.Store(networkOK && (connected || a.waitingForDNS(ctx)))
 		select {
 		case <-ctx.Done():
@@ -134,11 +140,28 @@ func Run(ctx context.Context, cfg Config, kc kubernetes.Interface) error {
 			if networkOK = err == nil; err != nil {
 				slog.Error("cannot restore network rules, withdrawing this node", "err", err)
 			} else if repaired {
+				mRepairs.Inc()
 				slog.Warn("network rules had been removed by something else and are restored")
 			}
 		case <-changed:
 			time.Sleep(200 * time.Millisecond) // batch bursts of events
 		}
+	}
+}
+
+// report publishes this node's state.
+func (a *Agent) report(networkOK bool) {
+	ok := 0.0
+	if networkOK {
+		ok = 1
+	}
+	mNetwork.Set(ok)
+	for edge, t := range a.tunnels {
+		up := 0.0
+		if t.running() {
+			up = 1
+		}
+		mTunnel.WithLabelValues(edge).Set(up)
 	}
 }
 
@@ -272,7 +295,11 @@ func (a *Agent) localPods(s *corev1.Service, port corev1.ServicePort) []string {
 func (a *Agent) handle(lb string, c net.Conn) {
 	defer c.Close()
 	a.active.Add(1)
-	defer a.active.Add(-1)
+	mActive.Inc()
+	defer func() {
+		a.active.Add(-1)
+		mActive.Dec()
+	}()
 	c.SetReadDeadline(time.Now().Add(10 * time.Second))
 	h, err := wire.Read(c)
 	if err != nil {
@@ -282,6 +309,7 @@ func (a *Agent) handle(lb string, c net.Conn) {
 	c.SetReadDeadline(time.Time{})
 	// Second check, independent of the edge's routing: never accept another cluster's connection.
 	if h.Target != lb+"."+a.id {
+		mConns.WithLabelValues("misrouted").Inc()
 		slog.Error("MISROUTED connection dropped", "target", h.Target, "want", lb+"."+a.id)
 		return
 	}
@@ -299,9 +327,11 @@ func (a *Agent) handle(lb string, c net.Conn) {
 			slog.Warn("connect to pod", "pod", pods[i], "err", err)
 			continue
 		}
-		wire.Pipe(c, pod, idleTimeout)
+		mConns.WithLabelValues("served").Inc()
+		wire.Pipe(c, pod, idleTimeout, nil)
 		return
 	}
+	mConns.WithLabelValues("no_pod").Inc()
 	slog.Warn("no reachable pod on this node", "lb", lb)
 }
 

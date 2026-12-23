@@ -3,7 +3,7 @@
 Gives Kubernetes `LoadBalancer` Services public HTTPS through a small, shared pool of edge VMs. It works from behind NAT,
 keeps TLS encrypted all the way to your ingress, and your ingress sees the visitor's real IP without PROXY protocol.
 
-**Status: early. Tested only with local containers and fake DNS, not on real infrastructure. No image is published yet.**
+**Status: early. Tested only with local containers and fake DNS, not on real infrastructure.**
 
 ## How it works
 - Each load balancer gets its own edge, chosen at random and then kept. Clusters share edges; two load balancers in one
@@ -17,12 +17,12 @@ keeps TLS encrypted all the way to your ingress, and your ingress sees the visit
 ## Use it in a cluster
 You need at least one running edge first: see [Run an edge](#run-an-edge). `zone` is its DNS zone.
 
-No image is published yet, so build one and push it to a registry your cluster can pull from:
 ```bash
-docker build -t registry.example.com/gluelb:dev . && docker push registry.example.com/gluelb:dev
-helm install gluelb ./chart -n gluelb --create-namespace --set zone=edge.example.com \
-  --set image.repository=registry.example.com/gluelb,image.tag=dev
+helm install gluelb oci://ghcr.io/glueops/charts/gluelb -n gluelb --create-namespace --set zone=edge.example.com
 ```
+This installs the latest [release](https://github.com/GlueOps/gluelb/releases). If there is none yet, build the image, push it
+to a registry your cluster can pull from, and install `./chart` with `image.repository` and `image.tag` set.
+
 Create your ingress Service with `loadBalancerClass: gluelb.glueops.dev/edge`. The class cannot be added to an existing
 LoadBalancer Service.
 
@@ -82,15 +82,15 @@ One VM per edge, with ports 80, 443 and 7000 open.
    tlsCert: /etc/gluelb/tls.crt
    tlsKey: /etc/gluelb/tls.key
    # Optional, with their defaults:
+   # metrics: ""  # e.g. 10.0.0.5:9180, a private address your Prometheus can reach
    dns: {minTTL: 30s}
    limits: {conns: 20000, connsPerSource: 500, connsPerCluster: 5000, lbsPerCluster: 16, idle: 15m}
    ```
    Hostnames outside `allowDomains` also work if they CNAME through a name inside it, so tenants can use their own domains.
 5. **Run it.** A restart policy is required: the edge exits when it cannot continue properly. Files must be owned by root.
    ```bash
-   docker build -t gluelb .
    docker run -d --name gluelb --network host --restart unless-stopped --read-only --cap-drop ALL \
-     --cap-add NET_BIND_SERVICE -v /etc/gluelb:/etc/gluelb:ro gluelb edge
+     --cap-add NET_BIND_SERVICE -v /etc/gluelb:/etc/gluelb:ro ghcr.io/glueops/gluelb:VERSION edge
    ```
 
 Upgrade edges before clusters. While an edge is down, a cluster upgrade waits on nodes that serve only through that edge.
@@ -101,6 +101,29 @@ Upgrade edges before clusters. While an edge is down, a cluster upgrade waits on
 3. Check that no Service address in any cluster, and no record you made by hand, still names the edge.
 4. Wait 10 minutes for old DNS answers to expire, then delete the VM. Don't upgrade the agents or put the edge back in the pool
    in this time.
+
+**Size:** plan for 4 file handles and about 200 KB of memory per open visitor connection, so 4 GB for the default limit of
+20,000. One edge cannot go much beyond 28,000, because each visitor uses a local port. In a local test one edge held 19,500
+connections and passed about 11 Gbit/s on 4 cores of a server CPU.
+
+## Metrics
+Prometheus metrics are off by default. On an edge, set `metrics`; in a cluster, set `metrics.enabled=true`, and
+`metrics.podMonitor.enabled=true` with the Prometheus Operator. They have no authentication. Agents use the node's network, so
+theirs are on every node's IP at port 27072: allow only your Prometheus to reach it.
+
+| Metric (`gluelb_...`) | Worth an alert when |
+|---|---|
+| `agent_tunnel_up` | 0 for minutes: this node cannot reach that edge |
+| `agent_network_ok` | 0: something keeps removing this node's network rules |
+| `controller_load_balancers{state="pending"}` | above 0 for minutes: add an edge, or check `controller_edges` if that is 0 |
+| `edge_certificate_expiry_timestamp_seconds` | under 14 days away |
+| `edge_connections_total{result="limit"}` | rising: visitors are turned away |
+| `edge_connections_total{result="no_tunnel"}` | rising: a cluster is offline or has no ready pods |
+| `edge_dns_lookups_total{result="error"}` | rising fast: the resolver may have a problem (visitors asking for broken domains count too) |
+| `agent_connections_total{result="misrouted"}` | above 0: please report it, this should never happen |
+| `edge_connections_active`, `edge_bytes_total`, `edge_load_balancers`, `edge_logins_total`, `agent_connections_active`, `agent_network_repairs`, `controller_edges` | for dashboards |
+
+`process_open_fds` and `process_max_fds` show how close an edge is to running out of file handles.
 
 ## Limits
 - HTTPS on port 443 only. Port 80 redirects. No raw TCP, UDP or IPv6.

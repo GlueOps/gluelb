@@ -47,6 +47,8 @@ resolver: 203.0.113.54:53
 tlsCert: /etc/gluelb/tls.crt
 tlsKey: /etc/gluelb/tls.key
 dns: {minTTL: 2s}
+metrics: 0.0.0.0:9100
+limits: {connsPerSource: 20000, connsPerCluster: 20000}
 Z
   mkdir -p etc$e; cp edge$e.yaml etc$e/edge.yaml; cp e$e.crt etc$e/tls.crt; cp e$e.key etc$e/tls.key; chmod 644 etc$e/*
   # The flags the README recommends.
