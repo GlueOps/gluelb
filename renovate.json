@@ -1,0 +1,18 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Go images in go.sh and CI, so they follow the Dockerfile.",
+      "managerFilePatterns": [
+        "/^go\\.sh$/",
+        "/^\\.github/workflows/ci\\.yaml$/",
+        "/^AGENTS\\.md$/"
+      ],
+      "matchStrings": [
+        "(?<depName>golang):(?<currentValue>[0-9][\\w.-]*)"
+      ],
+      "datasourceTemplate": "docker"
+    }
+  ]
+}
