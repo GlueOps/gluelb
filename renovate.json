@@ -3,14 +3,12 @@
   "customManagers": [
     {
       "customType": "regex",
-      "description": "Go images in go.sh and CI, so they follow the Dockerfile.",
+      "description": "The Go images in go.sh, so they follow the Dockerfile.",
       "managerFilePatterns": [
-        "/^go\\.sh$/",
-        "/^\\.github/workflows/ci\\.yaml$/",
-        "/^AGENTS\\.md$/"
+        "/^go\\.sh$/"
       ],
       "matchStrings": [
-        "(?<depName>golang):(?<currentValue>[0-9][\\w.-]*)"
+        "(?<depName>golang):(?<currentValue>[0-9][\\w.-]*)@(?<currentDigest>sha256:[a-f0-9]+)"
       ],
       "datasourceTemplate": "docker"
     }

@@ -33,10 +33,10 @@ jobs:
           find "$GO_CACHE/cache" -type f -exec touch {} +
       - name: Format and vet
         run: |
-          test -z "$(docker run --rm -v "$PWD":/w -w /w golang:1.26-alpine gofmt -l . | tee /dev/stderr)"
+          test -z "$(./go.sh fmt ./... | tee /dev/stderr)"
           ./go.sh vet ./...
       - name: Tests with the race detector
-        run: GO_IMAGE=golang:1.26-trixie ./go.sh test -race ./...
+        run: ./go.sh test -race ./...
       - name: Restart tests, which the race detector skips
         run: ./go.sh test -run 'Expires|NeverMix' ./internal/agent
       - name: Network rules
