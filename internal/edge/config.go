@@ -20,7 +20,7 @@ type Config struct {
 	Zone          string   `json:"zone"`         // shared by all edges, e.g. edge.example.com
 	Name          string   `json:"name"`         // this edge, e.g. e1
 	AllowDomains  []string `json:"allowDomains"` // served if a hostname's DNS passes through one of these; "*" allows any
-	Resolver      string   `json:"resolver"`     // ip:port of a recursive resolver
+	Resolver      string   `json:"resolver"`     // ip:port of a recursive resolver, by default the one in deploy/edge
 	Listen        string   `json:"listen"`       // address for ports 80 and 443
 	TunnelPort    int      `json:"-"`
 	TLSCert       string   `json:"tlsCert"` // with tlsKey: your own certificate, instead of an automatic one
@@ -45,7 +45,7 @@ func LoadConfig(path string) (*Config, error) {
 	if err != nil {
 		return nil, err
 	}
-	c := &Config{Listen: "0.0.0.0", TunnelPort: names.TunnelPort, DataDir: "/var/lib/gluelb", ACMEDirectory: acme.LetsEncryptURL}
+	c := &Config{Listen: "0.0.0.0", TunnelPort: names.TunnelPort, DataDir: "/var/lib/gluelb", ACMEDirectory: acme.LetsEncryptURL, Resolver: "127.0.0.1:5335"}
 	c.DNS.MinTTL.Duration = 30 * time.Second
 	c.Limits.Conns = 20000
 	c.Limits.ConnsPerSource = 500
@@ -55,8 +55,8 @@ func LoadConfig(path string) (*Config, error) {
 	if err := yaml.UnmarshalStrict(b, c); err != nil {
 		return nil, err
 	}
-	if c.Zone == "" || c.Name == "" || c.Resolver == "" {
-		return nil, errors.New("zone, name and resolver are required")
+	if c.Zone == "" || c.Name == "" {
+		return nil, errors.New("zone and name are required")
 	}
 	if (c.TLSCert == "") != (c.TLSKey == "") {
 		return nil, errors.New("set both tlsCert and tlsKey, or neither to get a certificate automatically")

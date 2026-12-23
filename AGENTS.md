@@ -9,7 +9,7 @@ Written GlueLB in prose, `gluelb` everywhere else.
 - `internal/wire` header between edge and agent; `internal/edge` DNS routing, embedded frps, ports 80/443
 - `internal/agent` embedded frpc, connects to pods with `IP_TRANSPARENT`; `internal/controller` picks edges, writes Service status
 - `internal/metrics` serves Prometheus metrics; each role lists its own in `metrics.go`
-- `chart/` Helm chart; `test/e2e/` full test with fake DNS, k3d (flannel and Calico), external-dns, cert-manager and Pebble
+- `deploy/edge/` what an edge VM runs; `chart/` Helm chart; `test/e2e/` full test with fake DNS, k3d (flannel and Calico), external-dns, cert-manager and Pebble
 
 ## Build and test (Docker only)
 - `./go.sh test ./...` and `GO_IMAGE=golang:1.26-trixie ./go.sh test -race ./...`
@@ -38,6 +38,7 @@ and the chart to GHCR. Releases are immutable: fix a bad one with a new version.
 
 ## Decisions
 - Edges get their certificate over HTTP-01. frps reads it only at startup, so a renewal restarts the edge; accepted.
+- The image also contains Unbound, for the edge only. Never query authoritative servers directly: that let forged records in.
 - frp is embedded for now; replacing it later would break installed agents. No UDP. TLS is never terminated at the edge.
 - One edge per load balancer, random then sticky; extra ones stay pending. No automatic failover and no floating IPs: only
   removing an edge's SRV record moves load balancers.
