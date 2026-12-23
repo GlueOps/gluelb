@@ -1,0 +1,62 @@
+name: ci
+
+on:
+  workflow_dispatch: # also runs the full end-to-end suite
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Format and vet
+        run: |
+          test -z "$(docker run --rm -v "$PWD":/w -w /w golang:1.26-alpine gofmt -l . | tee /dev/stderr)"
+          ./go.sh vet ./...
+      - name: Tests with the race detector
+        run: GO_IMAGE=golang:1.26-trixie ./go.sh test -race ./...
+      - name: Restart tests, which the race detector skips
+        run: ./go.sh test -run 'Expires|NeverMix' ./internal/agent
+      - name: Network rules
+        run: |
+          ./go.sh test -c -o net.test ./internal/agent
+          docker build -q -t gluelb:net .
+          docker run --rm --read-only --cap-drop ALL --cap-add NET_ADMIN -e NET_TEST=1 -v "$PWD/net.test":/net.test:ro --entrypoint /net.test gluelb:net -test.run NetworkRules -test.v
+      - name: Chart
+        run: |
+          helm lint chart --set zone=edge.example.com
+          helm template gluelb chart --set zone=edge.example.com >/dev/null
+          ! helm template gluelb chart --set zone=edge.example.com --set namespaces=null 2>/dev/null
+      - name: Shell scripts
+        run: docker run --rm -v "$PWD":/w -w /w koalaman/shellcheck:v0.11.0 -S error go.sh test/e2e/*.sh
+
+  e2e:
+    # Slow, so only before a release and on request.
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'release-please--')
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install k3d
+        run: |
+          curl -fsSLo k3d https://github.com/k3d-io/k3d/releases/download/v5.9.0/k3d-linux-amd64
+          echo "06d8f25bc3a971c4eb29e0ff08429b180402db0f4dec838c9eac427e296800a0  k3d" | sha256sum -c -
+          sudo install k3d /usr/local/bin/k3d
+      - run: ./test/e2e/run.sh
+      - name: Logs
+        if: failure()
+        run: |
+          set +e # show whatever exists
+          for e in 1 2 3 4; do echo "::group::edge $e"; docker logs --tail 80 gluelb-e$e 2>&1; echo "::endgroup::"; done
+          for c in a b; do echo "::group::cluster $c"; tail -n 40 test/e2e/run/$c.log; export KUBECONFIG=test/e2e/run/$c.kubeconfig; kubectl get pods -A -o wide; kubectl -n gluelb logs deploy/gluelb-controller --tail 60; kubectl -n gluelb logs -l app.kubernetes.io/name=gluelb-agent --prefix --tail 60; echo "::endgroup::"; done

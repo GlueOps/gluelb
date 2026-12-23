@@ -1,5 +1,5 @@
 {{- define "gluelb.image" -}}
-{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}
+{{ .Values.image.repository }}:{{ .Values.image.tag | default (printf "v%s" .Chart.AppVersion) }}
 {{- end }}
 {{- define "gluelb.secret" -}}
 {{ .Values.existingSecret | default "gluelb-key" }}
