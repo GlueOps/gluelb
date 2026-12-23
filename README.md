@@ -20,11 +20,24 @@ You need at least one running edge first: see [Run an edge](docs/run-an-edge.md)
 ```bash
 helm install gluelb oci://ghcr.io/glueops/charts/gluelb -n gluelb --create-namespace --set zone=edge.example.com
 ```
-This installs the latest [release](https://github.com/GlueOps/gluelb/releases). If there is none yet, build the image, push it
-to a registry your cluster can pull from, and install `./chart` with `image.repository` and `image.tag` set.
+This installs the latest [release](https://github.com/GlueOps/gluelb/releases). To upgrade, upgrade the edges first, then run the same
+command with `helm upgrade`.
 
-Create your ingress Service with `loadBalancerClass: gluelb.glueops.dev/edge`. The class cannot be added to an existing
-LoadBalancer Service.
+Then give your ingress controller's Service a class and a hostname, usually in its Helm values:
+```yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: ingress
+  annotations:
+    external-dns.alpha.kubernetes.io/hostname: public.captain.example.com
+spec:
+  type: LoadBalancer
+  loadBalancerClass: gluelb.glueops.dev/edge # cannot be added to an existing LoadBalancer Service
+  selector: {app: ingress}
+  ports: [{name: https, port: 443}]
+```
+The [complete example](docs/example.md) shows the whole setup with two load balancers, from DNS to a working site.
 
 Or set `default=true` to take every LoadBalancer Service that names no class, including existing ones. **That makes them
 public**, so list the namespaces if some must stay internal.
@@ -52,6 +65,7 @@ If a hostname does not work, `curl http://<hostname>` says why. If it says the c
 `kubectl -n gluelb logs -l app.kubernetes.io/name=gluelb-agent --prefix --tail=50`.
 
 ## More
+- [Complete example](docs/example.md): two edges, two load balancers and an app on each
 - [Run an edge](docs/run-an-edge.md): setup, sizing, upgrades and retiring one
 - [Metrics](docs/metrics.md): what is exported and what to alert on
 
