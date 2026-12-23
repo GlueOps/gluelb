@@ -1,0 +1,50 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: gluelb-controller, namespace: {{ .Release.Namespace }}}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: gluelb-agent, namespace: {{ .Release.Namespace }}}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: {name: gluelb-controller}
+rules:
+  - {apiGroups: [""], resources: [services], verbs: [get, list, watch]}
+  - {apiGroups: [""], resources: [services/status], verbs: [update]}
+  - {apiGroups: [""], resources: [events], verbs: [create, patch]}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: {name: gluelb-controller}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: gluelb-controller}
+subjects: [{kind: ServiceAccount, name: gluelb-controller, namespace: {{ .Release.Namespace }}}]
+---
+# Agents run on every node, so they can only read.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: {name: gluelb-agent}
+rules:
+  - {apiGroups: [""], resources: [services], verbs: [get, list, watch]}
+  - {apiGroups: [discovery.k8s.io], resources: [endpointslices], verbs: [get, list, watch]}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: {name: gluelb-agent}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: gluelb-agent}
+subjects: [{kind: ServiceAccount, name: gluelb-agent, namespace: {{ .Release.Namespace }}}]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: gluelb-key, namespace: {{ .Release.Namespace }}}
+rules:
+  - {apiGroups: [""], resources: [secrets], resourceNames: [{{ include "gluelb.secret" . }}], verbs: [get]}
+  {{- if not .Values.existingSecret }}
+  - {apiGroups: [""], resources: [secrets], verbs: [create]} # create cannot be limited by name
+  {{- end }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: gluelb-key, namespace: {{ .Release.Namespace }}}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: gluelb-key}
+subjects: [{kind: ServiceAccount, name: gluelb-controller, namespace: {{ .Release.Namespace }}}]

@@ -1,0 +1,21 @@
+1. {{ if .Values.default }}LoadBalancer Services without a class are taken automatically. {{ end }}To opt one in, set this when you create it (port 443):
+     metadata:
+       annotations:
+         gluelb.glueops.dev/hostname: app.captain.example.com   # any hostname that will point here
+     spec:
+       type: LoadBalancer
+       loadBalancerClass: gluelb.glueops.dev/edge
+   The edge only lets this cluster connect once that hostname's DNS points at it. An external-dns hostname annotation
+   on the Service works too.
+
+2. Get its address:
+     kubectl get svc -A | grep {{ .Values.zone }}
+   external-dns uses it automatically. Otherwise create one record:
+     *.captain.example.com  CNAME  <that address>
+
+3. If a hostname does not work, ask the edge, then the agents:
+     curl http://<hostname>
+     kubectl -n {{ .Release.Namespace }} logs -l app.kubernetes.io/name=gluelb-agent --prefix --tail=50
+
+The cluster key is in Secret {{ .Release.Namespace }}/{{ include "gluelb.secret" . }} and is kept on uninstall.
+If you manage DNS by hand, back it up and restore it before reinstalling: a new key means a new address.

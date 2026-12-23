@@ -1,0 +1,46 @@
+apiVersion: apps/v1
+kind: DaemonSet
+metadata: {name: gluelb-agent, namespace: {{ .Release.Namespace }}}
+spec:
+  selector: {matchLabels: {app.kubernetes.io/name: gluelb-agent}}
+  updateStrategy: {rollingUpdate: {maxUnavailable: 1}}
+  minReadySeconds: 5
+  template:
+    metadata: {labels: {app.kubernetes.io/name: gluelb-agent}}
+    spec:
+      serviceAccountName: gluelb-agent
+      hostNetwork: true # connects to pods using the visitor's IP
+      dnsPolicy: ClusterFirstWithHostNet
+      terminationGracePeriodSeconds: 40 # longer than the agent's 25s drain, so it can remove its network rules
+      priorityClassName: system-node-critical
+      nodeSelector: {{- toYaml .Values.agent.nodeSelector | nindent 8 }}
+      tolerations: {{- toYaml .Values.agent.tolerations | nindent 8 }}
+      securityContext: {seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: agent
+          image: {{ include "gluelb.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args: [agent]
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL], add: [NET_ADMIN]}}
+          resources: {{- toYaml .Values.agent.resources | nindent 12 }}
+          env:
+            - {name: NODE, valueFrom: {fieldRef: {fieldPath: spec.nodeName}}}
+            - {name: NODE_IP, valueFrom: {fieldRef: {fieldPath: status.hostIP}}}
+            {{- if .Values.caConfigMap }}
+            - {name: CA_FILE, value: /ca/ca.crt}
+            {{- end }}
+            {{- include "gluelb.env" . | nindent 12 }}
+          # A new agent is ready once a tunnel connects, or if its DNS records do not exist yet, so an upgrade that cannot
+          # connect stops at the first node.
+          readinessProbe: {httpGet: {host: 127.0.0.1, port: 27071}, periodSeconds: 3, failureThreshold: 2}
+          volumeMounts:
+            - {name: key, mountPath: /key, readOnly: true}
+            {{- if .Values.caConfigMap }}
+            - {name: ca, mountPath: /ca, readOnly: true}
+            {{- end }}
+      volumes:
+        # Created by the controller on first start; agents wait for it.
+        - {name: key, secret: {secretName: {{ include "gluelb.secret" . }}, defaultMode: 0400}}
+        {{- if .Values.caConfigMap }}
+        - {name: ca, configMap: {name: {{ .Values.caConfigMap }}}}
+        {{- end }}

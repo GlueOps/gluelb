@@ -1,0 +1,11 @@
+installation:
+  enabled: true
+  cni: {type: Calico}
+  calicoNetwork:
+    bgp: Disabled
+    containerIPForwarding: Enabled
+    ipPools:
+    - {cidr: 10.42.0.0/16, encapsulation: VXLAN}
+apiServer: {enabled: true}
+goldmane: {enabled: false}
+whisker: {enabled: false}

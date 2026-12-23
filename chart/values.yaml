@@ -1,0 +1,39 @@
+# Domain of the edge pool, e.g. edge.example.com. Required.
+zone: ""
+
+# Namespaces whose Services may be published. "*" allows all; list them if tenants can create Services.
+namespaces: ["*"]
+
+# Also take LoadBalancer Services that name no loadBalancerClass, in the namespaces above. Leave this off if anything else
+# in the cluster handles load balancers, and list the namespaces if some of them must stay internal.
+# Turning it off again stops serving those Services, but they keep their address: see the README.
+default: false
+
+# Name of an existing Secret with the cluster key (entry "seed"). Leave empty to have one created and kept.
+existingSecret: ""
+
+# ConfigMap with a ca.crt entry, only if the edges use a private certificate authority.
+caConfigMap: ""
+
+image:
+  repository: ghcr.io/glueops/gluelb
+  tag: ""
+  pullPolicy: IfNotPresent
+
+controller:
+  nodeSelector: {}
+  tolerations: []
+  resources:
+    requests: {cpu: 10m, memory: 64Mi}
+
+agent:
+  # Agents must run wherever ingress pods run, so they tolerate everything by default.
+  tolerations:
+    - operator: Exists
+  nodeSelector:
+    kubernetes.io/os: linux
+  resources:
+    requests: {cpu: 50m, memory: 64Mi}
+
+# Extra environment variables for both workloads.
+env: {}

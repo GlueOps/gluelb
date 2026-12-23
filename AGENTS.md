@@ -1,0 +1,36 @@
+# GlueLB
+
+One Go binary with three roles: `edge` (on edge VMs), `controller` (one pod) and `agent` (every node). See README.md.
+
+Written GlueLB in prose, `gluelb` everywhere else.
+
+## Map
+- `internal/identity` cluster ID and signed logins; `internal/names` public hostname format (stable: users' DNS depends on it)
+- `internal/wire` header between edge and agent; `internal/edge` DNS routing, embedded frps, ports 80/443
+- `internal/agent` embedded frpc, connects to pods with `IP_TRANSPARENT`; `internal/controller` picks edges, writes Service status
+- `chart/` Helm chart; `test/e2e/` full test with fake DNS, k3d (flannel and Calico), external-dns, cert-manager and Pebble
+
+## Build and test (Docker only)
+- `./go.sh test ./...` and `GO_IMAGE=golang:1.26-trixie ./go.sh test -race ./...`
+- Network rules (otherwise skipped): `./go.sh test -c -o net.test ./internal/agent`, then run `net.test -test.run NetworkRules`
+  with `NET_TEST=1` in the gluelb image with `--cap-add NET_ADMIN`
+- `test/e2e/run.sh` (about 8 minutes, also needs k3d, kubectl, helm; one run at a time per Docker host), then `test/e2e/down.sh`
+
+## Rules
+- Never clear a published address: external-dns may delete the user's DNS records.
+- frp skips certificate verification without a CA file. Always set one.
+- The Service hash and cluster ID formats are public and stable, and long on purpose: a short hash can be collided.
+- The edge looks up DNS only through its resolver. Asking name servers directly let strangers forge a way in.
+- An address inside the edge zone never counts towards `allowDomains`: anyone can point at one.
+- Agent readiness must not wait for DNS: external-dns may itself be waiting for the rollout.
+- The edge must stay one process: routing and tunnels have to restart together.
+- Every misroute check in the agent and the tests stays, even if it looks redundant.
+
+## Decisions
+- frp is embedded for now; replacing it later would break installed agents. No UDP. TLS is never terminated at the edge.
+- One edge per load balancer, random then sticky; extra ones stay pending. No automatic failover and no floating IPs: only
+  removing an edge's SRV record moves load balancers.
+- NetworkPolicies not applying to visitors on Calico is accepted (on k3s they do apply), and so is trusting the edge operator.
+- `frps` has a data race in its own shutdown, so restart tests skip under `-race`; production exits the process instead.
+- Clusters prove they belong through DNS at login; there are no tokens or registration. `allowDomains: ["*"]` turns this off.
+- No finalizers on Services: they would block deletion after an uninstall.

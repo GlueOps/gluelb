@@ -1,0 +1,77 @@
+package edge
+
+import (
+	"errors"
+	"fmt"
+	"net"
+	"os"
+	"strings"
+	"time"
+
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/util/validation"
+	"sigs.k8s.io/yaml"
+
+	"github.com/glueops/gluelb/internal/names"
+)
+
+type Config struct {
+	Zone         string   `json:"zone"`         // shared by all edges, e.g. edge.example.com
+	Name         string   `json:"name"`         // this edge, e.g. e1
+	AllowDomains []string `json:"allowDomains"` // served if a hostname's DNS passes through one of these; "*" allows any
+	Resolver     string   `json:"resolver"`     // ip:port of a recursive resolver
+	Listen       string   `json:"listen"`       // address for ports 80 and 443
+	TunnelPort   int      `json:"-"`
+	TLSCert      string   `json:"tlsCert"`
+	TLSKey       string   `json:"tlsKey"`
+	DNS          struct {
+		MinTTL metav1.Duration `json:"minTTL"`
+	} `json:"dns"`
+	Limits struct {
+		Conns           int             `json:"conns"`
+		ConnsPerSource  int             `json:"connsPerSource"`
+		ConnsPerCluster int             `json:"connsPerCluster"`
+		LBsPerCluster   int             `json:"lbsPerCluster"`
+		Idle            metav1.Duration `json:"idle"`
+	} `json:"limits"`
+}
+
+func LoadConfig(path string) (*Config, error) {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	c := &Config{Listen: "0.0.0.0", TunnelPort: names.TunnelPort}
+	c.DNS.MinTTL.Duration = 30 * time.Second
+	c.Limits.Conns = 20000
+	c.Limits.ConnsPerSource = 500
+	c.Limits.ConnsPerCluster = 5000
+	c.Limits.LBsPerCluster = 16
+	c.Limits.Idle.Duration = 15 * time.Minute
+	if err := yaml.UnmarshalStrict(b, c); err != nil {
+		return nil, err
+	}
+	if c.Zone == "" || c.Name == "" || c.Resolver == "" || c.TLSCert == "" || c.TLSKey == "" {
+		return nil, errors.New("zone, name, resolver, tlsCert and tlsKey are required")
+	}
+	if len(c.AllowDomains) == 0 {
+		return nil, errors.New(`allowDomains is empty, so nothing would be served; use "*" to allow any domain`)
+	}
+	if _, _, err := net.SplitHostPort(c.Resolver); err != nil {
+		return nil, fmt.Errorf("resolver must be ip:port: %w", err)
+	}
+	c.Zone, c.Name = names.Normalize(c.Zone), names.Normalize(c.Name)
+	if errs := validation.IsDNS1123Label(c.Name); len(errs) > 0 {
+		return nil, fmt.Errorf("name %q: %s", c.Name, errs[0])
+	}
+	for i, d := range c.AllowDomains {
+		if d != "*" {
+			d = strings.TrimPrefix(names.Normalize(d), "*.") // subdomains are always included
+			if errs := validation.IsDNS1123Subdomain(d); len(errs) > 0 {
+				return nil, fmt.Errorf("allowDomains %q: %s", d, errs[0])
+			}
+		}
+		c.AllowDomains[i] = d
+	}
+	return c, nil
+}
