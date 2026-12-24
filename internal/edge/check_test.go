@@ -40,16 +40,21 @@ func TestStartupCheck(t *testing.T) {
 		at      string
 		address bool
 		want    string
+		allow   []string
 	}{
-		"all good":        {good, here.Listener.Addr().String(), true, ""},
-		"no records":      {nil, "", false, "create the DNS record *.e1.edge.test A"},
-		"resolver down":   {map[string]string{"connect.e1.edge.test.": "down"}, "", false, "through the resolver at"},
-		"no wildcard":     {without("startup.check.e1.edge.test.", ""), here.Listener.Addr().String(), true, "would not resolve"},
-		"not in the pool": {without("_gluelb._tcp.edge.test.", "SRV 0 0 7000 connect.e2.edge.test."), here.Listener.Addr().String(), true, "clusters will not pick"},
-		"other machine":   {good, there.Listener.Addr().String(), true, "is another machine"},
-		"port 80 closed":  {good, "127.0.0.1:1", true, "could not reach port 80"},
+		"all good":                  {good, here.Listener.Addr().String(), true, "", nil},
+		"no records":                {nil, "", false, "create the DNS record *.e1.edge.test A", nil},
+		"resolver down":             {map[string]string{"connect.e1.edge.test.": "down"}, "", false, "through the resolver at", nil},
+		"no wildcard":               {without("startup.check.e1.edge.test.", ""), here.Listener.Addr().String(), true, "would not resolve", nil},
+		"not in the pool":           {without("_gluelb._tcp.edge.test.", "SRV 0 0 7000 connect.e2.edge.test."), here.Listener.Addr().String(), true, "clusters will not pick", nil},
+		"other machine":             {good, there.Listener.Addr().String(), true, "is another machine", nil},
+		"port 80 closed":            {good, "127.0.0.1:1", true, "could not reach port 80", nil},
+		"allows the zone":           {good, here.Listener.Addr().String(), true, "inside the edge zone", []string{"captain.test", "edge.test"}},
+		"allows a name in the zone": {good, here.Listener.Addr().String(), true, "inside the edge zone", []string{"apps.edge.test"}},
+		"allows the zone's parent":  {good, here.Listener.Addr().String(), true, "", []string{"test"}},
+		"allows everything":         {good, here.Listener.Addr().String(), true, "", []string{"edge.test", "*"}},
 	} {
-		k := &checker{cfg: &Config{Name: "e1", Zone: "edge.test"}, port80: mine,
+		k := &checker{cfg: &Config{Name: "e1", Zone: "edge.test", AllowDomains: c.allow}, port80: mine,
 			ask: func(host string, _ uint16) (*dns.Msg, error) {
 				m := new(dns.Msg)
 				v := c.records[dns.Fqdn(host)]
