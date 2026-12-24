@@ -2,7 +2,7 @@
 name: gluelb
 services:
   edge:
-    image: &image ghcr.io/glueops/gluelb:v0.1.0 # x-release-please-version
+    image: &image ghcr.io/glueops/gluelb:v0.1.0@sha256:2320f7e851c3b15e99b362e440b6905ab5c82dc95be0425a6fab7a56a75b0407 # x-release-please-version
     command: edge
     network_mode: host
     restart: unless-stopped # required: the edge exits when it cannot continue properly

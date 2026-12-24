@@ -17,7 +17,7 @@ caConfigMap: ""
 
 image:
   repository: ghcr.io/glueops/gluelb
-  tag: ""
+  tag: "@sha256:2320f7e851c3b15e99b362e440b6905ab5c82dc95be0425a6fab7a56a75b0407"
   pullPolicy: IfNotPresent
 
 controller:
