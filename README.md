@@ -28,7 +28,7 @@ You need at least one running edge first. `zone` is the edges' DNS zone.
 
 ```bash
 helm upgrade --install gluelb oci://ghcr.io/glueops/charts/gluelb -n gluelb --create-namespace --set zone=edge.example.com \
-  --version 0.4.0  # x-release-please-version
+  --version 0.5.0  # x-release-please-version
 ```
 To upgrade, upgrade the edges first, then run the same command with the new [release](https://github.com/GlueOps/gluelb/releases).
 
