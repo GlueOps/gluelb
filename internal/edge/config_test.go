@@ -23,10 +23,12 @@ func TestLoadConfig(t *testing.T) {
 		t.Errorf("%+v", c)
 	}
 	for in, want := range map[string]string{
-		"name: e1\n":                                      "allowDomains is empty",
-		"name: a.b\nallowDomains: ['*']\n":                "name",
-		"name: e1\nallowDomains: ['a.*.com']\n":           "allowDomains",
-		"name: e1\nallowDomains: ['*']\nallowDomain: x\n": "unknown field",
+		"name: e1\n":                            "allowDomains is empty",
+		"name: a.b\nallowDomains: ['*']\n":      "name",
+		"name: e1\nallowDomains: ['a.*.com']\n": "allowDomains",
+		"name: e1\nallowDomains: ['*']\notlp: {url: otel.example.com/v1/metrics}\n": "otlp.url",
+		"name: e1\nallowDomains: ['*']\notlp: {url: 'https://otel.example.com'}\n":  "otlp.url",
+		"name: e1\nallowDomains: ['*']\nallowDomain: x\n":                           "unknown field",
 	} {
 		if _, err := load(base + in); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%q: %v", in, err)

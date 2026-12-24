@@ -55,4 +55,5 @@ and the chart to GHCR. Every GlueLB version in the repo carries an `x-release-pl
   provider's DDoS protection.
 - Release tags are not protected, and GitHub's own settings do not enforce pinned actions. Accepted; the workflows pin every action.
 - The OpenTofu module covers Route53 only, creates no VMs, and has health checks on by default.
+- Only edges push metrics (OTLP). In clusters, Prometheus or a collector scrapes them.
 - No finalizers on Services: they would block deletion after an uninstall.

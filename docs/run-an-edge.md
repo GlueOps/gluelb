@@ -64,6 +64,7 @@ curl -fO https://raw.githubusercontent.com/GlueOps/gluelb/main/deploy/edge/compo
 listen: 0.0.0.0           # only needed with several edges on one VM, see below
 resolver: 127.0.0.1:5335  # the one in compose.yaml
 metrics: ""               # e.g. 10.0.0.5:9180, a private address your Prometheus can reach
+otlp: {url: "", headers: {}}  # or push the metrics, see metrics.md
 dns: {minTTL: 30s}
 limits: {conns: 20000, connsPerSource: 500, connsPerCluster: 5000, lbsPerCluster: 16, idle: 15m}
 ```
