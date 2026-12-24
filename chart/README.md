@@ -14,7 +14,7 @@ Public HTTPS for LoadBalancer Services through a shared pool of edge nodes. Setu
 | controller.resources.requests.cpu | string | `"10m"` |  |
 | controller.resources.requests.memory | string | `"64Mi"` |  |
 | controller.tolerations | list | `[]` |  |
-| default | bool | `false` | Also take LoadBalancer Services that name no loadBalancerClass, in `namespaces`. Leave this off if anything else in the cluster handles load balancers, and list the namespaces if some of them must stay internal. Turning it off again stops serving those Services, but they keep their address: see the README. |
+| default | bool | `false` | Also take LoadBalancer Services that name no loadBalancerClass, in `namespaces`. Leave this off if anything else in the cluster handles load balancers, and list the namespaces if some of them must stay internal. Turning it off again stops serving those Services, but they keep their address: see "Leaving" in the main README. |
 | env | object | `{}` | Extra environment variables for both workloads. |
 | existingSecret | string | `""` | Name of an existing Secret with the cluster key (entry "seed"). Leave empty to have one created and kept. |
 | image.pullPolicy | string | `"IfNotPresent"` |  |
