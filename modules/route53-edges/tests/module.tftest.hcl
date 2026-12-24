@@ -31,8 +31,12 @@ run "records" {
     error_message = "Every edge needs its own health check."
   }
   assert {
-    condition     = aws_route53_record.pool["hetzner-nbg1"].multivalue_answer_routing_policy && aws_route53_health_check.edge["hetzner-nbg1"].port == 443
-    error_message = "Clusters need every healthy edge, and port 80 answers before an edge is ready."
+    condition     = aws_route53_record.pool["hetzner-nbg1"].multivalue_answer_routing_policy && aws_route53_record.pool["hetzner-nbg1"].ttl == 60
+    error_message = "Clusters need every healthy edge, and must notice a dead one soon."
+  }
+  assert {
+    condition     = aws_route53_health_check.edge["hetzner-nbg1"].port == 443 && aws_route53_health_check.edge["hetzner-nbg1"].type == "TCP" && aws_route53_health_check.edge["hetzner-nbg1"].ip_address == "203.0.113.11"
+    error_message = "Port 80 answers before an edge is ready, and HTTP checks would fail."
   }
 }
 
