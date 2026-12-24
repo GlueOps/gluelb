@@ -248,9 +248,14 @@ func Run(ctx context.Context, cfg *Config) error {
 	}
 	errc := make(chan error, 4)
 	port80 := &challenges{answers: map[string]string{}}
-	web := &http.Server{Addr: net.JoinHostPort(cfg.Listen, "80"), Handler: port80, ReadTimeout: 10 * time.Second, WriteTimeout: 10 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 16 << 10}
+	web := &http.Server{Handler: port80, ReadTimeout: 10 * time.Second, WriteTimeout: 10 * time.Second, MaxHeaderBytes: 16 << 10}
+	web.SetKeepAlivesEnabled(false) // a redirect needs one request, and idle connections would use up the limit
 	defer web.Close()
-	go func() { errc <- web.ListenAndServe() }()
+	l80, err := listen(cfg.Listen, 80, "80", 0)
+	if err != nil {
+		return err
+	}
+	go func() { errc <- web.Serve(l80) }()
 	var iss *issuer
 	res := NewResolver(cfg)
 	dnsReady := make(chan struct{})
@@ -273,7 +278,7 @@ func Run(ctx context.Context, cfg *Config) error {
 				got <- iss.ensure(ctx)
 			}()
 			select {
-			case err := <-errc: // port 80 is taken
+			case err := <-errc:
 				return err
 			case err := <-got:
 				if ctx.Err() != nil {
@@ -308,8 +313,8 @@ func Run(ctx context.Context, cfg *Config) error {
 		go iss.renew(ctx)
 	}
 	var fds syscall.Rlimit
-	if err := syscall.Getrlimit(syscall.RLIMIT_NOFILE, &fds); err == nil && fds.Cur < uint64(4*cfg.Limits.Conns) {
-		slog.Warn("file descriptor limit is too low for limits.conns", "limit", fds.Cur, "need", 4*cfg.Limits.Conns)
+	if err := syscall.Getrlimit(syscall.RLIMIT_NOFILE, &fds); err == nil && fds.Cur < uint64(4*cfg.Limits.Conns+2*strangersTotal) {
+		slog.Warn("file descriptor limit is too low for limits.conns", "limit", fds.Cur, "need", 4*cfg.Limits.Conns+2*strangersTotal)
 	}
 	slog.Info("edge ready", "name", cfg.Name, "zone", cfg.Zone)
 	select {

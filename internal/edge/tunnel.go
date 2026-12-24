@@ -40,6 +40,7 @@ type Tunnels struct {
 	res     *Resolver
 	frps    *server.Service
 	hookL   net.Listener
+	agents  *limiter
 	stuck   atomic.Int32
 	dead    chan error
 	mu      sync.Mutex
@@ -56,7 +57,7 @@ func freePort() (int, error) {
 }
 
 func NewTunnels(cfg *Config, res *Resolver) (*Tunnels, error) {
-	t := &Tunnels{cfg: cfg, res: res, dead: make(chan error, 1), active: map[string]map[string]bool{}}
+	t := &Tunnels{cfg: cfg, res: res, dead: make(chan error, 2), active: map[string]map[string]bool{}}
 	hook, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
 		return nil, err
@@ -70,8 +71,7 @@ func NewTunnels(cfg *Config, res *Resolver) (*Tunnels, error) {
 	t.muxAddr = fmt.Sprintf("127.0.0.1:%d", port)
 	no := false
 	c := &v1.ServerConfig{
-		BindAddr:              cfg.Listen,
-		BindPort:              cfg.TunnelPort,
+		BindAddr:              "127.0.0.1",
 		ProxyBindAddr:         "127.0.0.1",
 		TCPMuxHTTPConnectPort: port,
 		UserConnTimeout:       5,
@@ -80,20 +80,32 @@ func NewTunnels(cfg *Config, res *Resolver) (*Tunnels, error) {
 		}},
 	}
 	c.Transport.TCPMux = &no
-	c.Transport.TCPKeepAlive = 30
 	c.Transport.HeartbeatTimeout = 15
 	c.Transport.TLS.Force = true
 	c.Transport.TLS.CertFile, c.Transport.TLS.KeyFile = cfg.TLSCert, cfg.TLSKey
 	if err := c.Complete(); err != nil {
 		return nil, err
 	}
+	// frps has no connection limits, so agents connect to our own listener. The port it insists on is unused.
+	c.BindPort = 0
+	// Every visitor uses a connection here, and a burst briefly more than one.
+	if t.agents, err = listen(cfg.Listen, cfg.TunnelPort, "7000_stranger", 2*cfg.Limits.Conns); err != nil {
+		return nil, err
+	}
 	if t.frps, err = server.NewService(c); err != nil {
+		t.agents.Close()
 		return nil, err
 	}
 	return t, nil
 }
 
-func (t *Tunnels) Run(ctx context.Context) { t.frps.Run(ctx) }
+func (t *Tunnels) Run(ctx context.Context) {
+	go func() {
+		t.frps.HandleListener(t.agents, false)
+		t.dead <- errors.New("stopped accepting clusters")
+	}()
+	t.frps.Run(ctx)
+}
 
 func (t *Tunnels) Connected(key string) bool {
 	t.mu.Lock()
@@ -192,6 +204,7 @@ func (t *Tunnels) login(raw []byte) (*plugin.Response, error) {
 	}
 	// Later hooks see these metas instead of what the client sent.
 	c.Metas = map[string]string{"id": id}
+	t.agents.loggedIn(c.ClientAddress)
 	mLogins.WithLabelValues("accepted").Inc()
 	slog.Info("cluster connected", "id", id, "node", c.User, "from", c.ClientAddress)
 	return &plugin.Response{Content: c}, nil
@@ -284,5 +297,6 @@ func (t *Tunnels) closeProxy(raw []byte) *plugin.Response {
 
 func (t *Tunnels) Close() error {
 	t.hookL.Close()
+	t.agents.Close()
 	return t.frps.Close()
 }
