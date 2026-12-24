@@ -20,8 +20,10 @@ const (
 	// SeedKey is the Secret entry holding the cluster's private key.
 	SeedKey = "seed"
 	// HostnameAnnotation names a hostname that points at the Service, for users without external-dns.
-	HostnameAnnotation    = "gluelb.glueops.dev/hostname"
-	externalDNSAnnotation = "external-dns.alpha.kubernetes.io/hostname"
+	HostnameAnnotation = "gluelb.glueops.dev/hostname"
+	// external-dns renamed its annotations in v0.22 and reads only one of the two.
+	externalDNSAnnotation    = "external-dns.kubernetes.io/hostname"
+	oldExternalDNSAnnotation = "external-dns.alpha.kubernetes.io/hostname"
 )
 
 func Client() (kubernetes.Interface, error) {
@@ -65,10 +67,11 @@ func HTTPS(s *corev1.Service) (corev1.ServicePort, bool) {
 // this cluster connect.
 func ProofHosts(s *corev1.Service) []string {
 	var out []string
-	for _, a := range []string{HostnameAnnotation, externalDNSAnnotation} {
+	for _, a := range []string{HostnameAnnotation, externalDNSAnnotation, oldExternalDNSAnnotation} {
 		for h := range strings.SplitSeq(s.Annotations[a], ",") {
-			if h = strings.TrimSpace(h); h != "" {
-				out = append(out, strings.Replace(h, "*", "gluelb-check", 1)) // any name under a wildcard proves it
+			h = strings.Replace(strings.TrimSpace(h), "*", "gluelb-check", 1) // any name under a wildcard proves it
+			if h != "" && !slices.Contains(out, h) {
+				out = append(out, h)
 			}
 		}
 	}

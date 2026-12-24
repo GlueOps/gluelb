@@ -27,8 +27,8 @@ func TestProofHosts(t *testing.T) {
 	if ProofHosts(s) != nil {
 		t.Error("no annotation, no hosts")
 	}
-	s.Annotations = map[string]string{externalDNSAnnotation: "a.test, *.b.test", HostnameAnnotation: "c.test"}
-	if got := ProofHosts(s); !slices.Equal(got, []string{"c.test", "a.test", "gluelb-check.b.test"}) {
+	s.Annotations = map[string]string{oldExternalDNSAnnotation: "a.test, *.b.test", externalDNSAnnotation: "a.test,d.test", HostnameAnnotation: "c.test"}
+	if got := ProofHosts(s); !slices.Equal(got, []string{"c.test", "a.test", "d.test", "gluelb-check.b.test"}) {
 		t.Error(got)
 	}
 }

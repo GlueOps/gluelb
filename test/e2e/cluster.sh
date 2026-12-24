@@ -54,7 +54,7 @@ providers:
   kubernetesIngress: {enabled: true, ingressClass: $1, publishedService: {enabled: true}}
   kubernetesCRD: {enabled: true, ingressClass: $1}
 service:
-  annotations: {external-dns.alpha.kubernetes.io/hostname: $2.$D}
+  annotations: {external-dns.kubernetes.io/hostname: $2.$D}
   spec: {type: LoadBalancer, externalTrafficPolicy: Local$class}
 deployment: {replicas: 2}
 affinity: {podAntiAffinity: {requiredDuringSchedulingIgnoredDuringExecution: [{topologyKey: kubernetes.io/hostname, labelSelector: {matchLabels: {app.kubernetes.io/name: traefik}}}]}}
@@ -67,7 +67,6 @@ provider: {name: rfc2136}
 domainFilters: [$D]
 policy: sync
 txtPrefix: extdns-
-annotationPrefix: external-dns.alpha.kubernetes.io/
 interval: 5s
 sources: [traefik-proxy, ingress, service]
 extraArgs: [--rfc2136-host=10.80.0.250, --rfc2136-port=53, --rfc2136-zone=$D, "--rfc2136-tsig-secret=$(cat run/tsig-$c)", --rfc2136-tsig-secret-alg=hmac-sha256, --rfc2136-tsig-keyname=captain-$c, --rfc2136-tsig-axfr, --rfc2136-min-ttl=5s]
