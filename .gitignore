@@ -1,2 +1,5 @@
 *.test
 /.review-*
+.terraform/
+.terraform.lock.hcl
+*.tfstate*

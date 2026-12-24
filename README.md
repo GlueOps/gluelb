@@ -69,6 +69,7 @@ If a hostname does not work, `curl http://<hostname>` says why. If it says the c
 - [Complete example](docs/example.md): two edges, two load balancers and an app on each
 - [Run an edge](docs/run-an-edge.md): quick start, setup, sizing, upgrades and retiring one
 - [Automatic failover](docs/failover.md): with Route53 health checks
+- [OpenTofu module](modules/route53-edges): the edges' DNS records and health checks on Route53
 - [Metrics](docs/metrics.md): what is exported and what to alert on
 
 ## Limits

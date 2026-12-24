@@ -26,7 +26,8 @@
         { "type": "generic", "path": "deploy/edge/compose.yaml" },
         { "type": "generic", "path": "docs/run-an-edge.md" },
         { "type": "generic", "path": "docs/example.md" },
-        { "type": "generic", "path": "README.md" }
+        { "type": "generic", "path": "README.md" },
+        { "type": "generic", "path": "modules/route53-edges/README.md" }
       ]
     }
   }
