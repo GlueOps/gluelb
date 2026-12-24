@@ -13,7 +13,7 @@ soa='$TTL 5
 @ NS ns
 ns A 203.0.113.53'
 for z in captain-a captain-b; do echo "$soa" > dns/$z; done
-{ echo "$soa"; echo 'shop CNAME public-v2.captain-a.example.com.'; } > dns/tenant
+{ echo "$soa"; echo 'shop CNAME public-v2.captain-a.example.com.'; echo 'cdn A 203.0.113.60'; } > dns/tenant
 for v in nodes pub; do { echo "$soa"; for e in 1 2 3; do echo "_gluelb._tcp SRV 0 0 7000 connect.e$e"; done
   for e in 1 2 3 4; do [ $v = nodes ] && echo "*.e$e A 10.80.0.1$e" || echo "*.e$e A 203.0.113.1$e"; done; } > dns/edge-$v; done
 cat > dns/named.conf <<Z
@@ -63,5 +63,15 @@ Z
     -v "$PWD/etc$e":/etc/gluelb:ro -v gluelb-e$e:/var/lib/gluelb --add-host pebble:10.80.0.40 -e SSL_CERT_FILE=/etc/gluelb/pebble-ca.pem gluelb:test edge >/dev/null
   docker network connect --ip 10.80.0.1$e gluelb-nodes gluelb-e$e; docker start gluelb-e$e >/dev/null
 done
+# A CDN that forwards the visitor's hostname, like CloudFront's AllViewer policy or Cloudflare's proxy.
+mkdir -p cdn; openssl req -x509 -newkey rsa:2048 -nodes -keyout cdn/key.pem -out cdn/cert.pem -days 7 -subj /CN=cdn 2>/dev/null; chmod 644 cdn/*
+cat > cdn/default.conf <<'Z'
+resolver 203.0.113.53 valid=2s;
+server {
+  listen 443 ssl; ssl_certificate /etc/nginx/conf.d/cert.pem; ssl_certificate_key /etc/nginx/conf.d/key.pem;
+  location / { set $origin public-v2.captain-a.example.com; proxy_pass https://$origin; proxy_ssl_server_name on; proxy_ssl_name $host; proxy_set_header Host $host; }
+}
+Z
+docker run -d --name gluelb-cdn --network gluelb-pub --ip 203.0.113.60 -v "$PWD/cdn":/etc/nginx/conf.d:ro nginx:1.30.8-alpine >/dev/null
 for i in 50 51; do docker run -d --name gluelb-client-$i --network gluelb-pub --ip 203.0.113.$i --dns 203.0.113.53 nicolaka/netshoot:v0.13 sleep infinity >/dev/null; done
 echo ready

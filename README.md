@@ -68,17 +68,29 @@ of them must be on the Service; hostnames that are only on Ingresses are not che
 - **Without it**, create one record: `*.captain.example.com CNAME <address>`. Back up the key Secret `gluelb-key`: a rebuilt
   cluster with a new key gets a new address, and so does a load balancer whose edge is removed from the pool.
 
-**Custom domains** need no change on the edges. Point them at a name in an allowed domain, such as your Service's hostname:
-`shop.example.net CNAME public.captain.example.com`. Certificates over HTTP-01 work. These do not work, because the edge has to
-see that CNAME:
-- a CNAME straight to the load balancer's own address. external-dns creates that for a hostname on an Ingress, so add the annotation
-  `external-dns.kubernetes.io/target: public.captain.example.com` there (`external-dns.alpha.kubernetes.io/target` before v0.22)
-- a bare domain such as `example.net`, also with ALIAS or flattened records. Use `www`, and let your DNS provider redirect to it
-- Cloudflare's proxy. Set the record to "DNS only"
+**Custom domains** need no change on the edges. Point them at your Service's hostname, or another name in an allowed domain:
+`shop.example.net CNAME public.captain.example.com`. Certificates over HTTP-01 work. A CNAME straight to the load balancer's own
+address does not. external-dns creates that for a hostname on an Ingress, so add the annotation
+`external-dns.kubernetes.io/target: public.captain.example.com` there (`external-dns.alpha.kubernetes.io/target` before v0.22).
+
+**Behind a CDN or proxy, and for bare domains** such as `example.net`, DNS leads elsewhere. The domain's owner then says where it
+belongs with one routing record, for that name and everything below it:
+```
+_gluelb.example.net  CNAME  public.captain.example.com
+```
+It only counts for hostnames whose own DNS does not lead to a load balancer. The closest one wins.
+- **CloudFront:** use a hostname of your cluster that has a certificate as the origin, and the origin request policy `AllViewer`. Your
+  app sees the visitor's hostname and needs no certificate for it. With `AllViewerExceptHostHeader` you need no routing record, but
+  your app sees the origin's hostname.
+- **Cloudflare:** use the SSL mode "Full (strict)", and make the routing record itself "DNS only". The site needs its own certificate,
+  over DNS-01 or issued before you turn the proxy on.
+- **Bare domains:** point them at your Service's hostname with your DNS provider's ALIAS, ANAME or flattened CNAME. A fixed IP stops
+  working when the load balancer moves to another edge.
 
 If tenants can create Services, list the namespaces that may publish: `--set 'namespaces={ingress}'`.
 
-If a hostname does not work, `curl http://<hostname>` says why. If it says the cluster is not connected, look at
+If a hostname does not work, `curl http://<hostname>` says why, or behind a CDN
+`curl -H 'Host: <hostname>' http://<your Service's hostname>`. If it says the cluster is not connected, look at
 `kubectl -n gluelb logs -l app.kubernetes.io/name=gluelb-agent --prefix --tail=50`.
 
 ## More
