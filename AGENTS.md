@@ -35,6 +35,8 @@ and the chart to GHCR. Releases are immutable: fix a bad one with a new version.
 - Agent readiness must not wait for DNS: external-dns may itself be waiting for the rollout.
 - The edge must stay one process: routing and tunnels have to restart together.
 - Every misroute check in the agent and the tests stays, even if it looks redundant.
+- frps gives up on its listener at the first error. Ours (`limit.go`) must only fail once closed.
+- A visitor's stream outlives its cluster's login. Never count it against the next login.
 
 ## Decisions
 - Edges get their certificate over HTTP-01. frps reads it only at startup, so a renewal restarts the edge; accepted.
@@ -45,4 +47,6 @@ and the chart to GHCR. Releases are immutable: fix a bad one with a new version.
 - NetworkPolicies not applying to visitors on Calico is accepted (on k3s they do apply), and so is trusting the edge operator.
 - `frps` has a data race in its own shutdown, so restart tests skip under `-race`; production exits the process instead.
 - Clusters prove they belong through DNS at login; there are no tokens or registration. `allowDomains: ["*"]` turns this off.
+- Limits on ports 80 and 7000 are constants. Floods from many addresses (about 100 or more) are out of scope: they are for the
+  provider's DDoS protection.
 - No finalizers on Services: they would block deletion after an uninstall.

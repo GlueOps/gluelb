@@ -85,7 +85,17 @@ Upgrade edges before clusters. While an edge is down, a cluster upgrade waits on
 4. Wait 10 minutes for old DNS answers to expire, then delete the VM. Don't upgrade the agents or put the edge back in the pool
    in this time.
 
+## Limits
+`limits` in `edge.yaml` is about visitors on port 443. Ports 80 and 7000 have fixed limits: 100 connections per address and
+10,000 in all. On port 7000 these are only for addresses without a connected cluster, so connected clusters keep working when
+strangers use them up.
+- A large attack, from about 100 addresses or more, can still keep new clusters from connecting, or fill the VM's network. Leave
+  that to your provider's DDoS protection. If you know your clusters' addresses, open port 7000 to those only.
+- With `allowDomains: ["*"]` anyone can connect a cluster, so the limits on port 7000 stop only careless strangers.
+- A cluster whose nodes use several public addresses may log in from one and serve visitors from another. On an
+  address without a login, visitors can be refused when more than 100 arrive within a minute.
+
 ## Size
 Plan for 4 file handles and about 200 KB of memory per open visitor connection, so 4 GB for the default limit of
-20,000. One edge cannot go much beyond 28,000, because each visitor uses a local port. In a local test one edge held 19,500
-connections and passed about 11 Gbit/s on 4 cores of a server CPU.
+20,000, plus 20,000 file handles for the other two ports. One edge cannot go much beyond 28,000 visitors, because each uses a
+local port. In a local test one edge held 19,500 connections and passed about 11 Gbit/s on 4 cores of a server CPU.
