@@ -70,6 +70,8 @@ limits: {conns: 20000, connsPerSource: 500, connsPerCluster: 5000, lbsPerCluster
 
 **More edges.** A cluster needs one per load balancer. Repeat the steps with a new `name` and its own two records; the SRV records
 all have the same name. On another VM, that is all. With a spare edge, [failover can be automatic](failover.md).
+Every request goes from the visitor through the edge to the cluster, so an edge far from both adds that detour to each round trip.
+Edges are picked at random, not by distance.
 
 On one VM with several IPs, run an edge for each. `edge2.yaml` is a second `edge.yaml` with its own `name`. Both files need
 `listen`, or the first edge takes every IP:
