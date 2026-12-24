@@ -1,10 +1,9 @@
 # Run an edge
 An edge is one public IP on a VM, with ports 80, 443 and 7000 open.
 
-1. **DNS.** Two records. Agents find the edges through the SRV records, so adding an edge needs no change in any cluster:
+1. **Address.** Create this DNS record:
    ```
    *.e1.edge.example.com          A    <ip>
-   _gluelb._tcp.edge.example.com SRV  0 0 7000 connect.e1.edge.example.com.
    ```
 2. **Files.** On the VM, with Docker and Compose installed:
    ```bash
@@ -15,9 +14,14 @@ An edge is one public IP on a VM, with ports 80, 443 and 7000 open.
    Set `zone`, `name` and `allowDomains` in `edge.yaml`. Hostnames outside `allowDomains` also work if they CNAME through a
    name inside it, so tenants can use their own domains.
 3. **Start it:** `docker compose up -d`, then `docker compose logs -f edge`. The edge checks its
-   own setup and says what is wrong; you are done when you see `edge ready` and `startup check passed`. It
+   own setup and says what is wrong. Wait for `edge ready`; a warning that clusters will not pick this edge is expected. It
    cannot see your provider's firewall, so check from another machine that ports 80, 443 and 7000 are open:
    `nc -zv <ip> 7000`.
+4. **Add it to the pool.** Agents find the edges through these records, so clusters start using it without any change:
+   ```
+   _gluelb._tcp.edge.example.com  SRV  0 0 7000 connect.e1.edge.example.com.
+   ```
+   You are done when the log says `startup check passed`.
 
 To change a setting, edit `edge.yaml` and run `docker compose restart edge`. To upgrade, download `compose.yaml` again and run
 `docker compose up -d`.
@@ -32,7 +36,7 @@ limits: {conns: 20000, connsPerSource: 500, connsPerCluster: 5000, lbsPerCluster
 ```
 
 **More edges.** A cluster needs one per load balancer. Repeat the steps with a new `name` and its own two records; the SRV records
-all have the same name. On another VM, that is all.
+all have the same name. On another VM, that is all. With a spare edge, [failover can be automatic](failover.md).
 
 On one VM with several IPs, run an edge for each. `edge2.yaml` is a second `edge.yaml` with its own `name`. Both files need
 `listen`, or the first edge takes every IP:

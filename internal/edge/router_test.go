@@ -70,6 +70,14 @@ func TestConnectionLimits(t *testing.T) {
 	}
 }
 
+func TestHealthChecksAreNotVisitors(t *testing.T) {
+	visitor, edge := net.Pipe()
+	visitor.Close()
+	if host, _, err := NewRouter(testConfig(), nil, nil).handle(edge); host != "" || err != nil {
+		t.Error(host, err)
+	}
+}
+
 type dialTunnels struct{ key string }
 
 func (d dialTunnels) Connected(k string) bool { return k == d.key }

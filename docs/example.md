@@ -10,7 +10,8 @@ their domains are in `allowDomains` on both.
 | Edges | `e1` on 203.0.113.11, `e2` on 203.0.113.12 |
 
 ## 1. Edges
-Follow [Run an edge](run-an-edge.md) for both, on two VMs or on one VM with two IPs. The DNS records:
+Follow [Run an edge](run-an-edge.md) for both, on two VMs or on one VM with two IPs. The DNS records, of
+which the SRV records come last, once both edges are ready:
 ```
 *.e1.edge.example.com          A    203.0.113.11
 *.e2.edge.example.com          A    203.0.113.12

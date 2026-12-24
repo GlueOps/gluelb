@@ -109,6 +109,9 @@ func (r *Router) Serve(l net.Listener) error {
 func (r *Router) handle(c net.Conn) (host string, alert byte, err error) {
 	c.SetReadDeadline(time.Now().Add(5 * time.Second))
 	host, hello := peek(c)
+	if len(hello) == 0 {
+		return "", 0, nil // a health check
+	}
 	if host == "" {
 		mConns.WithLabelValues("no_server_name").Inc()
 		return "", alertUnrecognizedName, errors.New("no server name")
