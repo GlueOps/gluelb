@@ -18,10 +18,10 @@ Not yet run in production or under heavy load over the internet. See [Limits](#l
 ## Quick start
 1. **Create the edges:** one small VM per load balancer in your busiest cluster, plus a spare if you want failover. Paste the
    [script](docs/run-an-edge.md#quick-start) into each VM's user data, and open ports 80, 443 and 7000.
-2. **Point DNS at them,** with the [OpenTofu module](modules/route53-edges) on Route53, or [by hand](docs/run-an-edge.md#step-by-step)
-   elsewhere. Each edge then gets its certificate and logs `edge ready`.
+2. **Point DNS at them,** with the [OpenTofu module](modules/route53-edges) on Route53, or by hand:
+   [step 1](docs/run-an-edge.md#step-by-step), and step 4 once the edge has its certificate and logs `edge ready`.
 3. **Install the chart** in each cluster, as below. It finds the edges through DNS.
-4. **Give your ingress controller's Service** a class and a hostname, as below, or set `default=true`.
+4. **Give your ingress controller's Service** a hostname, as below, and a class unless you set `default=true`.
 
 ## Use it in a cluster
 You need at least one running edge first. `zone` is the edges' DNS zone.
@@ -72,7 +72,7 @@ of them must be on the Service; hostnames that are only on Ingresses are not che
 `shop.example.net CNAME public.captain.example.com`. Certificates over HTTP-01 work. These do not work, because the edge has to
 see that CNAME:
 - a CNAME straight to the load balancer's own address. external-dns creates that for a hostname on an Ingress, so add the annotation
-  `external-dns.kubernetes.io/target: public.captain.example.com` there
+  `external-dns.kubernetes.io/target: public.captain.example.com` there (`external-dns.alpha.kubernetes.io/target` before v0.22)
 - a bare domain such as `example.net`, also with ALIAS or flattened records. Use `www`, and let your DNS provider redirect to it
 - Cloudflare's proxy. Set the record to "DNS only"
 
