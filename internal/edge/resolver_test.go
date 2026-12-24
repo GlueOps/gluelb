@@ -34,6 +34,10 @@ func fakeDNS(records map[string]string, fail *error, count *int) func(string) (*
 		if len(m.Answer) == 0 {
 			m.Rcode = dns.RcodeNameError
 		}
+		if strings.Contains(n, "cdn.") { // websites elsewhere
+			rr, _ := dns.NewRR(n + ". 1 IN A 198.51.100.7")
+			m.Answer = append(m.Answer, rr)
+		}
 		return m, nil
 	}
 }
@@ -58,7 +62,7 @@ func TestResolver(t *testing.T) {
 	r.query = fakeDNS(rec, &fail, &n)
 	for host, want := range map[string]string{
 		"app.captain.test": "", "shop.tenant.test": "", // tenant domains are allowed through the captain's name
-		"evil.test": "not allowed", "loop1.captain.test": "does not point",
+		"evil.test": "not allowed", "loop1.captain.test": "does not lead to any address",
 		"cdn.captain.test": "does not point", "missing.captain.test": "no DNS record", a: "only for CNAME",
 	} {
 		got := r.Lookup(host)
@@ -133,10 +137,11 @@ func TestRoutingRecord(t *testing.T) {
 		"shop.one.test": cdn, "deep.shop.one.test": cdn, "own.one.test": cdn, "one.test": cdn, "direct.one.test": "other.captain.test",
 		"_gluelb.one.test": "public.captain.test", "_gluelb.own.one.test": "other.captain.test", "_gluelb.direct.one.test": "public.captain.test",
 		"www.wild.test": cdn, "_gluelb.www.wild.test": cdn, "_gluelb.wild.test": "public.captain.test",
-		"www.lost.test": cdn, "_gluelb.www.lost.test": cdn,
+		"www.lost.test": cdn, "_gluelb.www.lost.test": "d2.cdn.invalid", "_gluelb.lost.test": "public.captain.test",
 		"www.address.test": cdn, "_gluelb.address.test": a,
 		"www.moved.test": cdn, "_gluelb.moved.test": "moved.captain.test",
-		"www.signed.test": cdn, "www.typo.test": cdn, "_gluelb.www.typo.test": "publik.captain.test",
+		"www.signed.test": cdn, "www.typo.test": cdn, "_gluelb.www.typo.test": "publik.captain.test", "_gluelb.typo.test": "public.captain.test",
+		"www.broken.test": "gone.captain.test", "_gluelb.broken.test": "public.captain.test",
 		"www.tld": cdn, "_gluelb.tld": "public.captain.test",
 	}, &fail, &n)
 	for host, want := range map[string]string{
@@ -154,6 +159,7 @@ func TestRoutingRecord(t *testing.T) {
 	}
 	for host, want := range map[string]string{
 		"missing.one.test": "missing.one.test has no DNS record",
+		"www.broken.test":  "does not lead to any address", // not to its parent's cluster
 		"www.lost.test":    "_gluelb.www.lost.test exists, but does not lead to a load balancer",
 		"www.address.test": "_gluelb.address.test is not allowed on this edge",
 		"www.tld":          "does not point", // a whole top-level domain cannot be claimed
@@ -177,7 +183,7 @@ func TestRoutingRecord(t *testing.T) {
 		t.Error("claims that a record exists:", got.Problem)
 	}
 	if got := r.Lookup("www.typo.test"); !strings.Contains(got.Problem, "_gluelb.www.typo.test exists, but") {
-		t.Error("does not mention the record:", got.Problem)
+		t.Errorf("a broken record handed the hostname to its parent's cluster: %+v", got)
 	}
 	// A record that cannot be looked up must not be taken for one that does not exist: a parent's may say something else.
 	r.query = func(h string) (*dns.Msg, error) {
@@ -200,9 +206,12 @@ func TestRoutingRecord(t *testing.T) {
 	}
 	many := NewResolver(testConfig())
 	asked := 0
-	many.query = func(string) (*dns.Msg, error) { asked++; return new(dns.Msg), nil }
+	many.query = func(string) (*dns.Msg, error) {
+		asked++
+		return &dns.Msg{Answer: []dns.RR{&dns.A{}}}, nil
+	}
 	many.Lookup(strings.Repeat("a.", 100) + "test")
-	if asked > 1+maxRecords {
+	if asked != 1+maxRecords {
 		t.Error("one made-up hostname caused", asked, "lookups")
 	}
 }

@@ -145,9 +145,11 @@ func (r *Resolver) resolve(host string) (Route, time.Duration, error) {
 	if own.to != nil {
 		return r.check(host, own.chain, *own.to), max(own.ttl, r.cfg.DNS.MinTTL.Duration), nil
 	}
+	if !own.address { // its CNAME is broken: in a signed zone that does not look like a name that does not exist
+		return Route{Problem: host + " does not lead to any address"}, missTTL, nil
+	}
 	// Its DNS leads elsewhere, such as to a CDN. The owner of the domain can say where it belongs with a routing record,
 	// for this hostname or for everything below a parent.
-	unused := ""
 	for name, n := host, 0; strings.Contains(name, ".") && n < maxRecords; n++ {
 		record := recordPrefix + name
 		rec, err := r.follow(record)
@@ -157,23 +159,24 @@ func (r *Resolver) resolve(host string) (Route, time.Duration, error) {
 		if rec.to != nil {
 			return r.check(record, rec.chain, *rec.to), max(min(own.ttl, rec.ttl), r.cfg.DNS.MinTTL.Duration), nil
 		}
-		// It may only match a wildcard that was meant for websites, so keep looking.
-		if rec.answered && unused == "" {
-			unused = ". " + record + " exists, but does not lead to a load balancer"
+		// A broken record must not hand the hostname to whoever its parent belongs to. But a CNAME to the same place as the
+		// hostname's own is only a wildcard that was meant for websites.
+		if len(rec.chain) > 1 && (len(own.chain) < 2 || rec.chain[1] != own.chain[1]) {
+			return Route{Problem: record + " exists, but does not lead to a load balancer"}, missTTL, nil
 		}
 		_, name, _ = strings.Cut(name, ".")
 	}
 	return Route{Problem: host + " does not point to a load balancer here. Point it to your Service's hostname with a CNAME. Behind a CDN or proxy, or for a domain without www, create " +
-		recordPrefix + host + " CNAME <your Service's hostname> instead" + unused}, missTTL, nil
+		recordPrefix + host + " CNAME <your Service's hostname> instead"}, missTTL, nil
 }
 
 // answer is where a name's CNAMEs lead: to is nil if that is not a load balancer.
 type answer struct {
-	exists   bool
-	answered bool // with a record: signed zones do not always say that a name does not exist, and a CNAME may lead to one
-	chain    []string
-	to       *names.Address
-	ttl      time.Duration
+	exists  bool
+	address bool // it has one
+	chain   []string
+	to      *names.Address
+	ttl     time.Duration
 }
 
 func (r *Resolver) follow(host string) (answer, error) {
@@ -181,13 +184,16 @@ func (r *Resolver) follow(host string) (answer, error) {
 	if err != nil {
 		return answer{}, err
 	}
-	if m.Rcode == dns.RcodeNameError {
-		return answer{answered: len(m.Answer) > 0}, nil
-	}
-	if m.Rcode != dns.RcodeSuccess {
+	if m.Rcode != dns.RcodeSuccess && m.Rcode != dns.RcodeNameError {
 		return answer{}, errors.New(dns.RcodeToString[m.Rcode])
 	}
-	a := answer{exists: true, answered: len(m.Answer) > 0, ttl: maxTTL, chain: []string{host}}
+	// Also follow CNAMEs that end at a name that does not exist.
+	a := answer{exists: m.Rcode == dns.RcodeSuccess, ttl: maxTTL, chain: []string{host}}
+	for _, rr := range m.Answer {
+		if _, ok := rr.(*dns.A); ok {
+			a.address = true
+		}
+	}
 	for len(a.chain) <= 10 {
 		cur := a.chain[len(a.chain)-1]
 		if to, ok := names.Parse(cur, r.cfg.Zone); ok {

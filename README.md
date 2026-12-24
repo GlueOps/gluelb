@@ -78,7 +78,8 @@ belongs with one routing record, for that name and everything below it:
 ```
 _gluelb.example.net  CNAME  public.captain.example.com
 ```
-It only counts for hostnames whose own DNS does not lead to a load balancer. The closest one wins.
+It only counts for hostnames whose own DNS does not lead to a load balancer. The closest one wins. Visitors who know the record can
+connect to your ingress directly, so if you rely on the CDN's firewall, let only the CDN in there.
 - **CloudFront:** use a hostname of your cluster as the origin, and the origin request policy `AllViewer`, so that your app sees the
   visitor's hostname. CloudFront needs a trusted certificate for the origin's hostname or the visitor's. Ingress controllers choose it by
   the visitor's, so either issue one for that, or make one for the origin's the default certificate. With `AllViewerExceptHostHeader` you
