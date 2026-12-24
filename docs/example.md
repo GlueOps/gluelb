@@ -29,7 +29,8 @@ allowDomains: [captain.example.com]
 On k3s, first turn off its own load balancer with `--disable=servicelb`, or it may wipe the addresses. The
 [README](../README.md#use-it-in-a-cluster) lists others that conflict.
 ```bash
-helm install gluelb oci://ghcr.io/glueops/charts/gluelb -n gluelb --create-namespace --set zone=edge.example.com
+helm upgrade --install gluelb oci://ghcr.io/glueops/charts/gluelb -n gluelb --create-namespace --set zone=edge.example.com \
+  --version 0.2.1  # x-release-please-version
 ```
 
 ## 3. Two ingress controllers

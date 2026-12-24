@@ -1,6 +1,33 @@
 # Run an edge
 An edge is one public IP on a VM, with ports 80, 443 and 7000 open.
 
+## Quick start
+For a fresh Ubuntu or Debian VM at any provider. Change the first three settings, then paste this as the VM's user data
+(cloud-init), or save it as `edge.sh` on the VM and run `sudo bash edge.sh`. On Google Cloud, do the latter: its startup scripts
+run at every boot, and would undo later changes.
+```bash
+#!/bin/bash
+ZONE=edge.example.com  # the edges' DNS zone
+NAME=e1                # different for each edge
+ALLOW_DOMAINS="onglueops.com, onglueops.rocks"  # with everything below them. These are GlueOps': use your own, or our clusters can use your edge
+VERSION=v0.2.1  # x-release-please-version
+
+set -euo pipefail
+command -v curl >/dev/null || { apt-get update && apt-get install -y curl; }
+command -v docker >/dev/null || curl -fsSL https://get.docker.com | sh
+mkdir -p /opt/gluelb && cd /opt/gluelb
+curl -fsSLo compose.yaml "https://raw.githubusercontent.com/GlueOps/gluelb/$VERSION/deploy/edge/compose.yaml"
+cat > edge.yaml <<E
+zone: $ZONE
+name: $NAME
+allowDomains: [$ALLOW_DOMAINS]
+E
+docker compose up -d --force-recreate  # so that running this again applies new settings
+```
+Then open the three ports and create the DNS record in step 1 below. The edge waits for it, then gets its certificate. Follow it
+with `sudo docker compose logs -f edge` in `/opt/gluelb`, and once it says `edge ready`, do step 4.
+
+## Step by step
 1. **Address.** Create this DNS record:
    ```
    *.e1.edge.example.com          A    <ip>
@@ -23,8 +50,11 @@ An edge is one public IP on a VM, with ports 80, 443 and 7000 open.
    ```
    You are done when the log says `startup check passed`.
 
-To change a setting, edit `edge.yaml` and run `docker compose restart edge`. To upgrade, download `compose.yaml` again and run
-`docker compose up -d`.
+To change a setting, edit `edge.yaml` and run `docker compose restart edge`. To upgrade, do this in the same
+directory, which is `/opt/gluelb` after the quick start:
+```bash
+curl -fO https://raw.githubusercontent.com/GlueOps/gluelb/main/deploy/edge/compose.yaml && docker compose up -d
+```
 
 **Other settings** in `edge.yaml`, with their defaults:
 ```yaml
