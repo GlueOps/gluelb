@@ -249,6 +249,11 @@ func Run(ctx context.Context, cfg *Config) error {
 	if err := metrics.Serve(cfg.Metrics, collectors...); err != nil {
 		return err
 	}
+	if cfg.OTLP.URL != "" {
+		if err := metrics.Push(ctx, cfg.OTLP.URL, cfg.OTLP.Headers, "gluelb-edge", cfg.Name+"."+cfg.Zone, time.Minute, collectors...); err != nil {
+			return err
+		}
+	}
 	errc := make(chan error, 4)
 	port80 := &challenges{answers: map[string]string{}}
 	web := &http.Server{Handler: port80, ReadTimeout: 10 * time.Second, WriteTimeout: 10 * time.Second, MaxHeaderBytes: 16 << 10}

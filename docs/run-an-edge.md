@@ -10,6 +10,8 @@ run at every boot, and would undo later changes.
 ZONE=edge.example.com  # the edges' DNS zone
 NAME=e1                # different for each edge
 ALLOW_DOMAINS="onglueops.com, onglueops.rocks"  # with everything below them. These are GlueOps': use your own, or our clusters can use your edge
+OTLP_URL=""            # optional: push metrics to this endpoint, e.g. https://otel.example.com/v1/metrics
+OTLP_TENANT=""         # optional: sent to it as X-Scope-OrgID
 VERSION=v0.3.0  # x-release-please-version
 
 set -euo pipefail
@@ -22,6 +24,12 @@ zone: $ZONE
 name: $NAME
 allowDomains: [$ALLOW_DOMAINS]
 E
+[ -z "$OTLP_URL" ] || cat >> edge.yaml <<E
+otlp:
+  url: $OTLP_URL
+  headers: {${OTLP_TENANT:+X-Scope-OrgID: '$OTLP_TENANT'}}
+E
+chmod 600 edge.yaml
 docker compose up -d --force-recreate  # so that running this again applies new settings
 ```
 Then open the three ports and create the DNS record in step 1 below. The edge waits for it, then gets its certificate. Follow it
@@ -64,6 +72,7 @@ curl -fO https://raw.githubusercontent.com/GlueOps/gluelb/main/deploy/edge/compo
 listen: 0.0.0.0           # only needed with several edges on one VM, see below
 resolver: 127.0.0.1:5335  # the one in compose.yaml
 metrics: ""               # e.g. 10.0.0.5:9180, a private address your Prometheus can reach
+otlp: {url: "", headers: {}}  # or push the metrics, see metrics.md
 dns: {minTTL: 30s}
 limits: {conns: 20000, connsPerSource: 500, connsPerCluster: 5000, lbsPerCluster: 16, idle: 15m}
 ```

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/url"
 	"os"
 	"strings"
 	"time"
@@ -28,7 +29,11 @@ type Config struct {
 	DataDir       string   `json:"dataDir"` // where the automatic certificate is kept
 	ACMEDirectory string   `json:"acmeDirectory"`
 	Metrics       string   `json:"metrics"` // ip:port for Prometheus metrics, off if empty
-	DNS           struct {
+	OTLP          struct {
+		URL     string            `json:"url"` // where to push metrics, e.g. https://otel.example.com/v1/metrics; off if empty
+		Headers map[string]string `json:"headers"`
+	} `json:"otlp"`
+	DNS struct {
 		MinTTL metav1.Duration `json:"minTTL"`
 	} `json:"dns"`
 	Limits struct {
@@ -66,6 +71,9 @@ func LoadConfig(path string) (*Config, error) {
 	}
 	if _, _, err := net.SplitHostPort(c.Resolver); err != nil {
 		return nil, fmt.Errorf("resolver must be ip:port: %w", err)
+	}
+	if u, err := url.Parse(c.OTLP.URL); c.OTLP.URL != "" && (err != nil || u.Scheme != "https" && u.Scheme != "http" || u.Host == "" || strings.Trim(u.Path, "/") == "" || u.User != nil || u.RawQuery != "") {
+		return nil, errors.New("otlp.url must be the full URL, like https://otel.example.com/v1/metrics; a user or token goes in otlp.headers")
 	}
 	c.Zone, c.Name = names.Normalize(c.Zone), names.Normalize(c.Name)
 	if errs := validation.IsDNS1123Label(c.Name); len(errs) > 0 {

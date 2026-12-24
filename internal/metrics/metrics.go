@@ -12,20 +12,24 @@ import (
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 )
 
+func registry(cs ...prometheus.Collector) *prometheus.Registry {
+	reg := prometheus.NewRegistry()
+	reg.MustRegister(collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
+	reg.MustRegister(cs...)
+	return reg
+}
+
 // Serve answers /metrics on addr in the background. An empty addr turns metrics off.
 func Serve(addr string, cs ...prometheus.Collector) error {
 	if addr == "" {
 		return nil
 	}
-	reg := prometheus.NewRegistry()
-	reg.MustRegister(collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
-	reg.MustRegister(cs...)
 	l, err := net.Listen("tcp4", addr)
 	if err != nil {
 		return err
 	}
 	mux := http.NewServeMux()
-	mux.Handle("GET /metrics", promhttp.HandlerFor(reg, promhttp.HandlerOpts{MaxRequestsInFlight: 3}))
+	mux.Handle("GET /metrics", promhttp.HandlerFor(registry(cs...), promhttp.HandlerOpts{MaxRequestsInFlight: 3}))
 	s := &http.Server{Handler: mux, ReadTimeout: 10 * time.Second, WriteTimeout: 30 * time.Second}
 	go func() { slog.Error("metrics server stopped", "err", s.Serve(l)) }()
 	return nil
