@@ -27,7 +27,7 @@ E
 [ -z "$OTLP_URL" ] || cat >> edge.yaml <<E
 otlp:
   url: $OTLP_URL
-  headers: {${OTLP_TENANT:+X-Scope-OrgID: $OTLP_TENANT}}
+  headers: {${OTLP_TENANT:+X-Scope-OrgID: '$OTLP_TENANT'}}
 E
 chmod 600 edge.yaml
 docker compose up -d --force-recreate  # so that running this again applies new settings
