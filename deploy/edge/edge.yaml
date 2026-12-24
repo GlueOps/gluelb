@@ -1,3 +1,3 @@
 zone: edge.example.com                # shared by all your edges
 name: e1                              # this edge
-allowDomains: [captain.example.com]   # who may use it, with everything below; "*" lets anyone in
+allowDomains: [captain.example.com]   # your clusters' domains, not the zone above; includes everything below; "*" lets anyone in

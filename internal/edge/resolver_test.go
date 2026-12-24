@@ -49,6 +49,8 @@ func TestResolver(t *testing.T) {
 		"loop1.captain.test":      "loop2.captain.test",
 		"loop2.captain.test":      "loop1.captain.test",
 		"cdn.captain.test":        "d1.cdn.test",
+		"www.shop.test":           "shared.edge.test",
+		"shared.edge.test":        a,
 	}
 	var fail error
 	n := 0
@@ -69,6 +71,13 @@ func TestResolver(t *testing.T) {
 	}
 	// Every edge address is inside the zone. If an allowed domain contains the zone, that alone must not let people in.
 	if got := r.Lookup("other-edge.captain.test"); got.Problem != "" || got.Edge != "e2" {
+		t.Errorf("%+v", got)
+	}
+	// An alias inside the zone does count: only the edges' operator can create it.
+	alias := NewResolver(testConfig())
+	alias.cfg.AllowDomains = []string{"shared.edge.test"}
+	alias.query = r.query
+	if got := alias.Lookup("www.shop.test"); got.Problem != "" || got.Key() != "web-1.aaa" {
 		t.Errorf("%+v", got)
 	}
 	wide := NewResolver(testConfig())

@@ -86,6 +86,13 @@ func (c *checker) run(ctx context.Context) (hasAddress bool, problems []string) 
 	if p := c.reachesMe(ctx, me, ip); p != "" {
 		problems = append(problems, p)
 	}
+	if !slices.Contains(c.cfg.AllowDomains, "*") {
+		for _, d := range c.cfg.AllowDomains {
+			if names.Under(d, c.cfg.Zone) {
+				problems = append(problems, fmt.Sprintf("allowDomains has %q, which is inside the edge zone. Load balancer addresses there do not count, so this entry alone lets no cluster in. Use the domain of your clusters' hostnames, e.g. captain.example.com (ignore this if you point hostnames at an alias there)", d))
+			}
+		}
+	}
 	return true, problems
 }
 
