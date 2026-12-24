@@ -30,7 +30,7 @@ On k3s, first turn off its own load balancer with `--disable=servicelb`, or it m
 [README](../README.md#use-it-in-a-cluster) lists others that conflict.
 ```bash
 helm upgrade --install gluelb oci://ghcr.io/glueops/charts/gluelb -n gluelb --create-namespace --set zone=edge.example.com \
-  --version 0.4.0  # x-release-please-version
+  --version 0.5.0  # x-release-please-version
 ```
 
 ## 3. Two ingress controllers

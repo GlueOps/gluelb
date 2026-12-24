@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/GlueOps/gluelb/compare/v0.4.0...v0.5.0) (2026-12-24)
+
+
+### Features
+
+* route hostnames behind a CDN and bare domains with a DNS record ([#34](https://github.com/GlueOps/gluelb/issues/34)) ([9953f76](https://github.com/GlueOps/gluelb/commit/9953f761cf191c52bc6e52bc0ce7999098537b0f))
+
 ## [0.4.0](https://github.com/GlueOps/gluelb/compare/v0.3.0...v0.4.0) (2026-12-24)
 
 
