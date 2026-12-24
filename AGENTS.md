@@ -42,8 +42,8 @@ and the chart to GHCR. Releases are immutable: fix a bad one with a new version.
 - Edges get their certificate over HTTP-01. frps reads it only at startup, so a renewal restarts the edge; accepted.
 - The image also contains Unbound, for the edge only. Never query authoritative servers directly: that let forged records in.
 - frp is embedded for now; replacing it later would break installed agents. No UDP. TLS is never terminated at the edge.
-- One edge per load balancer, random then sticky; extra ones stay pending. No automatic failover and no floating IPs: only
-  removing an edge's SRV record moves load balancers.
+- One edge per load balancer, random then sticky; extra ones stay pending. GlueLB never checks edges and uses no
+  floating IPs: only removing an edge's SRV record moves load balancers. DNS health checks may do that (docs/failover.md).
 - NetworkPolicies not applying to visitors on Calico is accepted (on k3s they do apply), and so is trusting the edge operator.
 - `frps` has a data race in its own shutdown, so restart tests skip under `-race`; production exits the process instead.
 - Clusters prove they belong through DNS at login; there are no tokens or registration. `allowDomains: ["*"]` turns this off.

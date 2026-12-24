@@ -12,8 +12,8 @@ Not yet run in production or under heavy load over the internet. See [Limits](#l
   busiest cluster has load balancers. Extra ones stay pending until you add an edge.
 - A Service's address looks like `<service>-<hash>.<cluster id>.<edge>.<zone>`. Your DNS points hostnames at it, and that
   DNS is the only record of who owns a hostname. The cluster ID is a hash of the cluster's key, so nobody can fake it.
-- There is no automatic failover. If an edge dies, its load balancers are down until it returns, or until you remove its
-  SRV record, which moves them to free edges.
+- GlueLB does not check edges itself. If one dies, its load balancers are down until it returns, or until its SRV record is
+  removed, which moves them to free edges. [Route53 health checks can do that for you](docs/failover.md).
 
 ## Use it in a cluster
 You need at least one running edge first: see [Run an edge](docs/run-an-edge.md). `zone` is its DNS zone.
@@ -68,6 +68,7 @@ If a hostname does not work, `curl http://<hostname>` says why. If it says the c
 ## More
 - [Complete example](docs/example.md): two edges, two load balancers and an app on each
 - [Run an edge](docs/run-an-edge.md): setup, sizing, upgrades and retiring one
+- [Automatic failover](docs/failover.md): with Route53 health checks
 - [Metrics](docs/metrics.md): what is exported and what to alert on
 
 ## Limits
