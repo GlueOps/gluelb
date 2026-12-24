@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.2.0](https://github.com/GlueOps/gluelb/compare/v0.1.0...v0.2.0) (2026-12-24)
+
+
+### Features
+
+* limit connections on ports 80 and 7000 ([758971e](https://github.com/GlueOps/gluelb/commit/758971ecefac51e06d8e77cb6d2d7e20853aa7ab))
+* warn when allowDomains names something inside the edge zone ([a385dd8](https://github.com/GlueOps/gluelb/commit/a385dd8e848c5d05cb4271304529a40d77605989))
+
+
+### Bug Fixes
+
+* read the hostname annotation of external-dns v0.22 and later ([4d21554](https://github.com/GlueOps/gluelb/commit/4d21554bb26cb43c86b97a6b83e14de69e8272b5))
+
+
+### Documentation
+
+* automatic failover with Route53 health checks ([1fd8d32](https://github.com/GlueOps/gluelb/commit/1fd8d32a3c091413fb324150c2db689f12aeed69))
+* correct the measured failover time ([0d04bc1](https://github.com/GlueOps/gluelb/commit/0d04bc1fd2ed7978edf19659a16c697204ef957d))
+
+
+### Miscellaneous Chores
+
+* leave our own image to release-please ([54f014d](https://github.com/GlueOps/gluelb/commit/54f014dfe09b1eb5153a78a49ebbb7abcfdf44c6))
+* merge docs/failover ([536d289](https://github.com/GlueOps/gluelb/commit/536d2892ce5b985c34daa3a7741a232ad4166ad7))
+
 ## 0.1.0 (2026-12-23)
 
 
