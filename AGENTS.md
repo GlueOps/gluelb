@@ -24,7 +24,8 @@ Written GlueLB in prose, `gluelb` everywhere else.
 
 ## Releases
 release-please opens a release PR from the Conventional Commits on `main`; merging it tags `vX.Y.Z`, which publishes the image
-and the chart to GHCR. Releases are immutable: fix a bad one with a new version. Upgrade edges before clusters.
+and the chart to GHCR. Every GlueLB version in the repo carries an `x-release-please-version` comment, and its file is listed in
+`release-please-config.json`. Releases are immutable: fix a bad one with a new version. Upgrade edges before clusters.
 
 ## Rules
 - Never clear a published address: external-dns may delete the user's DNS records.

@@ -23,8 +23,8 @@ allowDomains: [$ALLOW_DOMAINS]
 E
 docker compose up -d
 ```
-Then open the three ports, and create the DNS records in steps 1 and 4 below. The edge waits for the first one, then gets its
-certificate. To follow it, run `docker compose logs -f edge` in `/opt/gluelb`.
+Then open the three ports and create the DNS record in step 1 below. The edge waits for it, then gets its certificate. Follow it
+with `sudo docker compose logs -f edge` in `/opt/gluelb`, and once it says `edge ready`, do step 4.
 
 ## Step by step
 1. **Address.** Create this DNS record:
@@ -49,8 +49,11 @@ certificate. To follow it, run `docker compose logs -f edge` in `/opt/gluelb`.
    ```
    You are done when the log says `startup check passed`.
 
-To change a setting, edit `edge.yaml` and run `docker compose restart edge`. To upgrade, download `compose.yaml` again and run
-`docker compose up -d`.
+To change a setting, edit `edge.yaml` and run `docker compose restart edge`. To upgrade, do this in the same
+directory, which is `/opt/gluelb` after the quick start:
+```bash
+curl -fO https://raw.githubusercontent.com/GlueOps/gluelb/main/deploy/edge/compose.yaml && docker compose up -d
+```
 
 **Other settings** in `edge.yaml`, with their defaults:
 ```yaml

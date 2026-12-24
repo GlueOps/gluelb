@@ -19,10 +19,10 @@ Not yet run in production or under heavy load over the internet. See [Limits](#l
 You need at least one running edge first: see [Run an edge](docs/run-an-edge.md). `zone` is its DNS zone.
 
 ```bash
-helm install gluelb oci://ghcr.io/glueops/charts/gluelb -n gluelb --create-namespace --set zone=edge.example.com
+helm upgrade --install gluelb oci://ghcr.io/glueops/charts/gluelb -n gluelb --create-namespace --set zone=edge.example.com \
+  --version 0.2.1  # x-release-please-version
 ```
-This installs the latest [release](https://github.com/GlueOps/gluelb/releases). To upgrade, upgrade the edges first, then run the same
-command with `helm upgrade`.
+To upgrade, upgrade the edges first, then run the same command with the new [release](https://github.com/GlueOps/gluelb/releases).
 
 Then give your ingress controller's Service a class and a hostname, usually in its Helm values:
 ```yaml
