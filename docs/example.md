@@ -42,7 +42,7 @@ providers:
 deployment: {replicas: 2}
 service:
   annotations:
-    external-dns.alpha.kubernetes.io/hostname: public.captain.example.com
+    external-dns.kubernetes.io/hostname: public.captain.example.com # before external-dns v0.22: external-dns.alpha.kubernetes.io/hostname
   spec:
     type: LoadBalancer
     loadBalancerClass: gluelb.glueops.dev/edge

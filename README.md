@@ -31,7 +31,7 @@ kind: Service
 metadata:
   name: ingress
   annotations:
-    external-dns.alpha.kubernetes.io/hostname: public.captain.example.com
+    external-dns.kubernetes.io/hostname: public.captain.example.com # before external-dns v0.22: external-dns.alpha.kubernetes.io/hostname
 spec:
   type: LoadBalancer
   loadBalancerClass: gluelb.glueops.dev/edge # cannot be added to an existing LoadBalancer Service
@@ -53,8 +53,8 @@ public**, so list the namespaces if some must stay internal.
 address, and external-dns keeps publishing it. Move them to another load balancer first.
 
 An edge lets a cluster connect only once a hostname in an allowed domain points at it. The agent takes that hostname from
-the **Service's** `external-dns.alpha.kubernetes.io/hostname` annotation, or from `gluelb.glueops.dev/hostname`. One of
-the two must be on the Service; hostnames that are only on Ingresses are not checked.
+the **Service's** external-dns `hostname` annotation, under its old or new name, or from `gluelb.glueops.dev/hostname`. One
+of them must be on the Service; hostnames that are only on Ingresses are not checked.
 
 - **With external-dns**, records are created for you.
 - **Without it**, create one record: `*.captain.example.com CNAME <address>`. Back up the key Secret `gluelb-key`: a rebuilt
