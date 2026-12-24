@@ -1,6 +1,32 @@
 # Run an edge
 An edge is one public IP on a VM, with ports 80, 443 and 7000 open.
 
+## Quick start
+For a fresh Ubuntu or Debian VM at any provider. Paste this as the VM's user data (cloud-init), or run it as root. Change the
+first three settings:
+```bash
+#!/bin/bash
+ZONE=edge.example.com  # the edges' DNS zone
+NAME=e1                # different for each edge
+ALLOW_DOMAINS="onglueops.com, onglueops.rocks"  # GlueOps' own clusters: use your clusters' domains, or theirs can use your edge
+VERSION=v0.2.1  # x-release-please-version
+
+set -euo pipefail
+command -v curl >/dev/null || { apt-get update && apt-get install -y curl; }
+command -v docker >/dev/null || curl -fsSL https://get.docker.com | sh
+mkdir -p /opt/gluelb && cd /opt/gluelb
+curl -fsSLo compose.yaml "https://raw.githubusercontent.com/GlueOps/gluelb/$VERSION/deploy/edge/compose.yaml"
+cat > edge.yaml <<E
+zone: $ZONE
+name: $NAME
+allowDomains: [$ALLOW_DOMAINS]
+E
+docker compose up -d
+```
+Then open the three ports, and create the DNS records in steps 1 and 4 below. The edge waits for the first one, then gets its
+certificate. To follow it, run `docker compose logs -f edge` in `/opt/gluelb`.
+
+## Step by step
 1. **Address.** Create this DNS record:
    ```
    *.e1.edge.example.com          A    <ip>
