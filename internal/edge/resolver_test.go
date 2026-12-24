@@ -136,6 +136,7 @@ func TestRoutingRecord(t *testing.T) {
 		"www.lost.test": cdn, "_gluelb.www.lost.test": cdn,
 		"www.address.test": cdn, "_gluelb.address.test": a,
 		"www.moved.test": cdn, "_gluelb.moved.test": "moved.captain.test",
+		"www.signed.test": cdn, "www.typo.test": cdn, "_gluelb.www.typo.test": "publik.captain.test",
 		"www.tld": cdn, "_gluelb.tld": "public.captain.test",
 	}, &fail, &n)
 	for host, want := range map[string]string{
@@ -161,8 +162,24 @@ func TestRoutingRecord(t *testing.T) {
 			t.Errorf("%s: %q, want %q", host, got.Problem, want)
 		}
 	}
-	// A record that cannot be looked up must not be taken for one that does not exist: a parent's may say something else.
 	ask := r.query
+	r.query = func(h string) (*dns.Msg, error) {
+		m, err := ask(h)
+		switch h {
+		case "_gluelb.www.signed.test":
+			m.Rcode = dns.RcodeSuccess // and no records
+		case "_gluelb.www.typo.test":
+			m.Rcode = dns.RcodeNameError // but with the CNAME that leads there
+		}
+		return m, err
+	}
+	if got := r.Lookup("www.signed.test"); strings.Contains(got.Problem, "exists, but") {
+		t.Error("claims that a record exists:", got.Problem)
+	}
+	if got := r.Lookup("www.typo.test"); !strings.Contains(got.Problem, "_gluelb.www.typo.test exists, but") {
+		t.Error("does not mention the record:", got.Problem)
+	}
+	// A record that cannot be looked up must not be taken for one that does not exist: a parent's may say something else.
 	r.query = func(h string) (*dns.Msg, error) {
 		if h == "_gluelb.new.one.test" {
 			return nil, errors.New("timeout")

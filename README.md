@@ -79,13 +79,14 @@ belongs with one routing record, for that name and everything below it:
 _gluelb.example.net  CNAME  public.captain.example.com
 ```
 It only counts for hostnames whose own DNS does not lead to a load balancer. The closest one wins.
-- **CloudFront:** use a hostname of your cluster that has a certificate as the origin, and the origin request policy `AllViewer`. Your
-  app sees the visitor's hostname and needs no certificate for it. With `AllViewerExceptHostHeader` you need no routing record, but
-  your app sees the origin's hostname.
-- **Cloudflare:** use the SSL mode "Full (strict)", and make the routing record itself "DNS only". The site needs its own certificate,
+- **CloudFront:** use a hostname of your cluster as the origin, and the origin request policy `AllViewer`, so that your app sees the
+  visitor's hostname. CloudFront needs a trusted certificate for the origin's hostname or the visitor's. Ingress controllers choose it by
+  the visitor's, so either issue one for that, or make one for the origin's the default certificate. With `AllViewerExceptHostHeader` you
+  need neither that nor the routing record, but your app sees the origin's hostname.
+- **Cloudflare:** use the SSL mode "Full (strict)", and make the routing record itself "DNS only" and not flattened. The site needs its own certificate,
   over DNS-01 or issued before you turn the proxy on.
 - **Bare domains:** point them at your Service's hostname with your DNS provider's ALIAS, ANAME or flattened CNAME. A fixed IP stops
-  working when the load balancer moves to another edge.
+  working when the load balancer moves to another edge. Route53 cannot do this: redirect to `www` there, or put CloudFront in front.
 
 If tenants can create Services, list the namespaces that may publish: `--set 'namespaces={ingress}'`.
 

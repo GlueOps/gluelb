@@ -158,7 +158,7 @@ func (r *Resolver) resolve(host string) (Route, time.Duration, error) {
 			return r.check(record, rec.chain, *rec.to), max(min(own.ttl, rec.ttl), r.cfg.DNS.MinTTL.Duration), nil
 		}
 		// It may only match a wildcard that was meant for websites, so keep looking.
-		if rec.exists && unused == "" {
+		if rec.answered && unused == "" {
 			unused = ". " + record + " exists, but does not lead to a load balancer"
 		}
 		_, name, _ = strings.Cut(name, ".")
@@ -169,10 +169,11 @@ func (r *Resolver) resolve(host string) (Route, time.Duration, error) {
 
 // answer is where a name's CNAMEs lead: to is nil if that is not a load balancer.
 type answer struct {
-	exists bool
-	chain  []string
-	to     *names.Address
-	ttl    time.Duration
+	exists   bool
+	answered bool // with a record: signed zones do not always say that a name does not exist, and a CNAME may lead to one
+	chain    []string
+	to       *names.Address
+	ttl      time.Duration
 }
 
 func (r *Resolver) follow(host string) (answer, error) {
@@ -181,12 +182,12 @@ func (r *Resolver) follow(host string) (answer, error) {
 		return answer{}, err
 	}
 	if m.Rcode == dns.RcodeNameError {
-		return answer{}, nil
+		return answer{answered: len(m.Answer) > 0}, nil
 	}
 	if m.Rcode != dns.RcodeSuccess {
 		return answer{}, errors.New(dns.RcodeToString[m.Rcode])
 	}
-	a := answer{exists: true, ttl: maxTTL, chain: []string{host}}
+	a := answer{exists: true, answered: len(m.Answer) > 0, ttl: maxTTL, chain: []string{host}}
 	for len(a.chain) <= 10 {
 		cur := a.chain[len(a.chain)-1]
 		if to, ok := names.Parse(cur, r.cfg.Zone); ok {
