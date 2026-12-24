@@ -12,7 +12,7 @@ NAME=e1                # different for each edge
 ALLOW_DOMAINS="onglueops.com, onglueops.rocks"  # with everything below them. These are GlueOps': use your own, or our clusters can use your edge
 OTLP_URL=""            # optional: push metrics to this endpoint, e.g. https://otel.example.com/v1/metrics
 OTLP_TENANT=""         # optional: sent to it as X-Scope-OrgID
-VERSION=v0.5.1  # x-release-please-version
+VERSION=v0.5.2  # x-release-please-version
 
 set -euo pipefail
 command -v curl >/dev/null || { apt-get update && apt-get install -y curl; }
@@ -41,7 +41,7 @@ On Route53, [an OpenTofu module](../modules/route53-edges) can manage the DNS re
 ## Upgrade
 On the VM:
 ```bash
-VERSION=v0.5.1  # x-release-please-version
+VERSION=v0.5.2  # x-release-please-version
 cd /opt/gluelb  # or the directory you chose
 sudo curl -fsSO "https://raw.githubusercontent.com/GlueOps/gluelb/$VERSION/deploy/edge/compose.yaml" && sudo docker compose up -d
 sudo docker compose logs -f edge  # until it says "edge ready"
