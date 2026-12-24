@@ -9,12 +9,14 @@ Written GlueLB in prose, `gluelb` everywhere else.
 - `internal/wire` header between edge and agent; `internal/edge` DNS routing, embedded frps, ports 80/443
 - `internal/agent` embedded frpc, connects to pods with `IP_TRANSPARENT`; `internal/controller` picks edges, writes Service status
 - `internal/metrics` serves Prometheus metrics; each role lists its own in `metrics.go`
+- `modules/route53-edges/` OpenTofu module for the edges' DNS
 - `deploy/edge/` what an edge VM runs; `chart/` Helm chart; `test/e2e/` full test with fake DNS, k3d (flannel and Calico), external-dns, cert-manager and Pebble
 
 ## Build and test (Docker only)
 - `./go.sh test ./...` and `./go.sh test -race ./...`
 - Network rules (otherwise skipped): `./go.sh test -c -o net.test ./internal/agent`, then run `net.test -test.run NetworkRules`
   with `NET_TEST=1` in the gluelb image with `--cap-add NET_ADMIN`
+- `modules/route53-edges`: `tofu init -backend=false`, `tofu validate` and `tofu test` in the image CI uses; needs no AWS account
 - `test/e2e/run.sh` (about 10 minutes, also needs k3d, kubectl, helm; one run at a time per Docker host), then `test/e2e/down.sh`
 
 - When to run what: unit tests for every change. The full suite is slow, so run it before a release or after changing routing,

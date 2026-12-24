@@ -51,6 +51,13 @@ jobs:
           helm lint chart --set zone=edge.example.com
           helm template gluelb chart --set zone=edge.example.com >/dev/null
           ! helm template gluelb chart --set zone=edge.example.com --set namespaces=null 2>/dev/null
+      - name: OpenTofu module
+        run: |
+          tofu() { docker run --rm -v "$PWD":/w -w /w/modules/route53-edges ghcr.io/opentofu/opentofu:1.13.12 "$@"; }
+          tofu fmt -check -recursive -diff
+          tofu init -backend=false
+          tofu validate
+          tofu test
       - name: Shell scripts
         run: docker run --rm -v "$PWD":/w -w /w koalaman/shellcheck:v0.11.0 -S error go.sh test/e2e/*.sh
 

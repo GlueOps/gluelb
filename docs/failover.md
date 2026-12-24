@@ -13,6 +13,8 @@ lifetime of 60 seconds, and 4 minutes with the usual 300. It can take longer if 
 - **Never more than 8 edges.** Route53 returns at most 8 of these records, and clusters would take the missing ones for dead
   and move healthy load balancers. Stay at 7, so there is room to add a replacement before you retire one.
 
+With OpenTofu, [our module](../modules/route53-edges) does steps 1 and 2.
+
 ## 1. A health check per edge
 ```bash
 aws route53 create-health-check --caller-reference gluelb-e1 --query HealthCheck.Id --output text --health-check-config \
