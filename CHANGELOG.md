@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.4.0](https://github.com/GlueOps/gluelb/compare/v0.3.0...v0.4.0) (2026-12-24)
+
+
+### Features
+
+* let edges push their metrics over OTLP ([#32](https://github.com/GlueOps/gluelb/issues/32)) ([4d3fcfb](https://github.com/GlueOps/gluelb/commit/4d3fcfb24b0d91d1c46728dcf36271c95e3be919))
+
+
+### Documentation
+
+* add an overview, custom domains and a note on latency ([#31](https://github.com/GlueOps/gluelb/issues/31)) ([48d0a38](https://github.com/GlueOps/gluelb/commit/48d0a38f7076a2a97f14382d4977cc38a6b47201))
+
 ## [0.3.0](https://github.com/GlueOps/gluelb/compare/v0.2.1...v0.3.0) (2026-12-24)
 
 
