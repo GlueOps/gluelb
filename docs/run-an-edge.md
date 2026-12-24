@@ -39,14 +39,15 @@ On Route53, [an OpenTofu module](../modules/route53-edges) can manage the DNS re
 1 and 4.
 
 ## Upgrade
-On the VM, this installs the latest release:
+On the VM:
 ```bash
+VERSION=v0.5.1  # x-release-please-version
 cd /opt/gluelb  # or the directory you chose
-sudo curl -fsSO https://raw.githubusercontent.com/GlueOps/gluelb/main/deploy/edge/compose.yaml && sudo docker compose up -d
+sudo curl -fsSO "https://raw.githubusercontent.com/GlueOps/gluelb/$VERSION/deploy/edge/compose.yaml" && sudo docker compose up -d
 sudo docker compose logs -f edge  # until it says "edge ready"
 ```
 It replaces only `compose.yaml` and the containers. Your settings in `edge.yaml` and `compose.override.yaml` stay, and so does the
-certificate. For a certain version, or to go back to one, put its tag in place of `main`, such as `v0.4.0`.
+certificate. To go back, do the same with the old version.
 
 The restart drops open connections, so upgrade one edge at a time, and edges before clusters. While an edge is down, a cluster upgrade
 waits on nodes that serve only through that edge.
