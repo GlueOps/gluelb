@@ -49,4 +49,5 @@ and the chart to GHCR. Releases are immutable: fix a bad one with a new version.
 - Clusters prove they belong through DNS at login; there are no tokens or registration. `allowDomains: ["*"]` turns this off.
 - Limits on ports 80 and 7000 are constants. Floods from many addresses (about 100 or more) are out of scope: they are for the
   provider's DDoS protection.
+- Release tags are not protected, and GitHub's own settings do not enforce pinned actions. Accepted; the workflows pin every action.
 - No finalizers on Services: they would block deletion after an uninstall.
