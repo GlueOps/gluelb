@@ -53,7 +53,7 @@ jobs:
           ! helm template gluelb chart --set zone=edge.example.com --set namespaces=null 2>/dev/null
       - name: OpenTofu module
         run: |
-          tofu() { docker run --rm -v "$PWD":/w -w /w/modules/route53-edges ghcr.io/opentofu/opentofu:1.13.12 "$@"; }
+          tofu() { docker run --rm -v "$PWD":/w -w /w/modules/route53-edges ghcr.io/opentofu/opentofu:1.13.13 "$@"; }
           tofu fmt -check -recursive -diff
           tofu init -backend=false
           tofu validate
@@ -63,7 +63,7 @@ jobs:
           ./docs.sh
           git diff --exit-code
       - name: Shell scripts
-        run: docker run --rm -v "$PWD":/w -w /w koalaman/shellcheck:v0.11.0 -S error go.sh docs.sh test/e2e/*.sh
+        run: docker run --rm -v "$PWD":/w -w /w koalaman/shellcheck:v0.12.0 -S error go.sh docs.sh test/e2e/*.sh
 
   e2e:
     # Slow, so only before a release and on request.
