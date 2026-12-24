@@ -34,6 +34,10 @@ resource "aws_route53_health_check" "edge" {
   request_interval  = 10
   failure_threshold = 3
   tags              = { Name = "gluelb ${each.key}.${var.zone}" }
+
+  lifecycle {
+    create_before_destroy = true # records must let go of a check before it is deleted
+  }
 }
 
 resource "aws_route53_record" "pool" {

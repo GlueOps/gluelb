@@ -27,7 +27,8 @@ docker compose up -d --force-recreate  # so that running this again applies new 
 Then open the three ports and create the DNS record in step 1 below. The edge waits for it, then gets its certificate. Follow it
 with `sudo docker compose logs -f edge` in `/opt/gluelb`, and once it says `edge ready`, do step 4.
 
-On Route53, [an OpenTofu module](../modules/route53-edges) can manage the DNS records of all your edges.
+On Route53, [an OpenTofu module](../modules/route53-edges) can manage the DNS records of all your edges, instead of steps
+1 and 4.
 
 ## Step by step
 1. **Address.** Create this DNS record:

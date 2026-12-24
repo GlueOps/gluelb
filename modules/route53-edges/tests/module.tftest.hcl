@@ -30,6 +30,10 @@ run "records" {
     condition     = aws_route53_record.pool["hetzner-nbg1"].health_check_id == aws_route53_health_check.edge["hetzner-nbg1"].id && length(output.health_check_ids) == 2
     error_message = "Every edge needs its own health check."
   }
+  assert {
+    condition     = aws_route53_record.pool["hetzner-nbg1"].multivalue_answer_routing_policy && aws_route53_health_check.edge["hetzner-nbg1"].port == 443
+    error_message = "Clusters need every healthy edge, and port 80 answers before an edge is ready."
+  }
 }
 
 run "without_health_checks" {

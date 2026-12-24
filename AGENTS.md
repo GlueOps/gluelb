@@ -53,4 +53,5 @@ and the chart to GHCR. Every GlueLB version in the repo carries an `x-release-pl
 - Limits on ports 80 and 7000 are constants. Floods from many addresses (about 100 or more) are out of scope: they are for the
   provider's DDoS protection.
 - Release tags are not protected, and GitHub's own settings do not enforce pinned actions. Accepted; the workflows pin every action.
+- The OpenTofu module covers Route53 only, creates no VMs, and has health checks on by default.
 - No finalizers on Services: they would block deletion after an uninstall.
