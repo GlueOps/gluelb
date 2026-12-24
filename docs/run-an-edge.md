@@ -38,6 +38,20 @@ with `sudo docker compose logs -f edge` in `/opt/gluelb`, and once it says `edge
 On Route53, [an OpenTofu module](../modules/route53-edges) can manage the DNS records of all your edges, instead of steps
 1 and 4.
 
+## Upgrade
+On the VM:
+```bash
+VERSION=v0.5.1  # x-release-please-version
+cd /opt/gluelb  # or the directory you chose
+sudo curl -fsSO "https://raw.githubusercontent.com/GlueOps/gluelb/$VERSION/deploy/edge/compose.yaml" && sudo docker compose up -d
+sudo docker compose logs -f edge  # until it says "edge ready"
+```
+It replaces only `compose.yaml` and the containers. Your settings in `edge.yaml` and `compose.override.yaml` stay, and so does the
+certificate. To go back, do the same with the old version.
+
+The restart drops open connections, so upgrade one edge at a time, and edges before clusters. While an edge is down, a cluster upgrade
+waits on nodes that serve only through that edge.
+
 ## Step by step
 1. **Address.** Create this DNS record:
    ```
@@ -61,11 +75,7 @@ On Route53, [an OpenTofu module](../modules/route53-edges) can manage the DNS re
    ```
    You are done when the log says `startup check passed`.
 
-To change a setting, edit `edge.yaml` and run `docker compose restart edge`. To upgrade, do this in the same
-directory, which is `/opt/gluelb` after the quick start:
-```bash
-curl -fO https://raw.githubusercontent.com/GlueOps/gluelb/main/deploy/edge/compose.yaml && docker compose up -d
-```
+To change a setting, edit `edge.yaml` and run `docker compose restart edge`.
 
 **Other settings** in `edge.yaml`, with their defaults:
 ```yaml
@@ -123,8 +133,6 @@ Use no symlinks out of that directory. The edge restarts when the files change.
 
 **Permissions.** The container cannot read files that only another user can. If a key or `edge.yaml` is private, make root its
 owner: `sudo chown root: <file>`.
-
-Upgrade edges before clusters. While an edge is down, a cluster upgrade waits on nodes that serve only through that edge.
 
 **To retire an edge:**
 1. Add a replacement first. A load balancer moves only if there is an edge its cluster does not use yet.
