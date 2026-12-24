@@ -20,7 +20,7 @@ You need at least one running edge first: see [Run an edge](docs/run-an-edge.md)
 
 ```bash
 helm upgrade --install gluelb oci://ghcr.io/glueops/charts/gluelb -n gluelb --create-namespace --set zone=edge.example.com \
-  --version 0.2.1  # x-release-please-version
+  --version 0.3.0  # x-release-please-version
 ```
 To upgrade, upgrade the edges first, then run the same command with the new [release](https://github.com/GlueOps/gluelb/releases).
 
