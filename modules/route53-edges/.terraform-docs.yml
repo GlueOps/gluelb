@@ -1,0 +1,9 @@
+formatter: markdown table
+sections:
+  show: [inputs, outputs]
+settings:
+  anchor: false
+  escape: false
+output:
+  file: README.md
+  mode: inject

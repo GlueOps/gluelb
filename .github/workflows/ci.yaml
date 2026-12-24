@@ -58,8 +58,12 @@ jobs:
           tofu init -backend=false
           tofu validate
           tofu test
+      - name: Generated docs are up to date (./docs.sh)
+        run: |
+          ./docs.sh
+          git diff --exit-code
       - name: Shell scripts
-        run: docker run --rm -v "$PWD":/w -w /w koalaman/shellcheck:v0.11.0 -S error go.sh test/e2e/*.sh
+        run: docker run --rm -v "$PWD":/w -w /w koalaman/shellcheck:v0.11.0 -S error go.sh docs.sh test/e2e/*.sh
 
   e2e:
     # Slow, so only before a release and on request.
