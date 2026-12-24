@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.2](https://github.com/GlueOps/gluelb/compare/v0.5.1...v0.5.2) (2026-12-24)
+
+
+### Documentation
+
+* add an upgrade section for edges ([#38](https://github.com/GlueOps/gluelb/issues/38)) ([b5192a1](https://github.com/GlueOps/gluelb/commit/b5192a17cffd196bf5644adcc94c2d991421b8e5))
+
 ## [0.5.1](https://github.com/GlueOps/gluelb/compare/v0.5.0...v0.5.1) (2026-12-24)
 
 
