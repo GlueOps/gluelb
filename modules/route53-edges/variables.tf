@@ -14,7 +14,7 @@ variable "zone" {
 }
 
 variable "edges" {
-  description = "The edges, by name as in edge.yaml. Set active to false until an edge logs \"edge ready\", and before you retire it."
+  description = "The edges, by name as in edge.yaml. Set active to false until an edge logs \"edge ready\", and before you retire it. At most 8 can be active."
   type = map(object({
     ip     = string
     active = optional(bool, true)
@@ -35,7 +35,7 @@ variable "edges" {
 }
 
 variable "health_checks" {
-  description = "Let Route53 take an edge out of use while it does not answer, so that its load balancers move to a free edge. Route53 charges for each edge."
+  description = "Let Route53 take an edge out of use while it does not answer, so that its load balancers move to a free edge. Turn this off if a cluster does not use external-dns: its records would keep pointing at the old edge. Route53 charges monthly for each check."
   type        = bool
   default     = true
 }

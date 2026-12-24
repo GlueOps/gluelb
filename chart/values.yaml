@@ -1,22 +1,23 @@
-# Domain of the edge pool, e.g. edge.example.com. Required.
+# -- Domain of the edge pool, e.g. `edge.example.com`. Required.
 zone: ""
 
-# Namespaces whose Services may be published. "*" allows all; list them if tenants can create Services.
+# -- Namespaces whose Services may be published. `"*"` allows all; list them if tenants can create Services.
 namespaces: ["*"]
 
-# Also take LoadBalancer Services that name no loadBalancerClass, in the namespaces above. Leave this off if anything else
+# -- Also take LoadBalancer Services that name no loadBalancerClass, in `namespaces`. Leave this off if anything else
 # in the cluster handles load balancers, and list the namespaces if some of them must stay internal.
 # Turning it off again stops serving those Services, but they keep their address: see the README.
 default: false
 
-# Name of an existing Secret with the cluster key (entry "seed"). Leave empty to have one created and kept.
+# -- Name of an existing Secret with the cluster key (entry "seed"). Leave empty to have one created and kept.
 existingSecret: ""
 
-# ConfigMap with a ca.crt entry, only if the edges use a private certificate authority.
+# -- ConfigMap with a `ca.crt` entry, only if the edges use a private certificate authority.
 caConfigMap: ""
 
 image:
   repository: ghcr.io/glueops/gluelb
+  # -- The chart's own version if empty. To pin the image: `v1.2.3@sha256:...`
   tag: ""
   pullPolicy: IfNotPresent
 
@@ -27,7 +28,7 @@ controller:
     requests: {cpu: 10m, memory: 64Mi}
 
 agent:
-  # Agents must run wherever ingress pods run, so they tolerate everything by default.
+  # -- Agents must run wherever ingress pods run, so they tolerate everything by default.
   tolerations:
     - operator: Exists
   nodeSelector:
@@ -35,14 +36,15 @@ agent:
   resources:
     requests: {cpu: 50m, memory: 64Mi}
 
-# Prometheus metrics. The agents use the node's network, so theirs are reachable on each node's IP at port 27072, without
-# authentication: allow it only from your Prometheus.
 metrics:
+  # -- Prometheus metrics. The agents use the node's network, so theirs are reachable on each node's IP at port 27072, without
+  # authentication: allow it only from your Prometheus.
   enabled: false
-  # Needs the Prometheus Operator. Labels must match your Prometheus's podMonitorSelector.
   podMonitor:
+    # -- Needs the Prometheus Operator.
     enabled: false
+    # -- Must match your Prometheus's podMonitorSelector.
     labels: {}
 
-# Extra environment variables for both workloads.
+# -- Extra environment variables for both workloads.
 env: {}

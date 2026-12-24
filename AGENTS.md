@@ -17,6 +17,7 @@ Written GlueLB in prose, `gluelb` everywhere else.
 - Network rules (otherwise skipped): `./go.sh test -c -o net.test ./internal/agent`, then run `net.test -test.run NetworkRules`
   with `NET_TEST=1` in the gluelb image with `--cap-add NET_ADMIN`
 - `modules/route53-edges`: `tofu init -backend=false`, `tofu validate` and `tofu test` in the image CI uses; needs no AWS account
+- `./docs.sh` after changing `chart/values.yaml` or the module's variables: it regenerates their READMEs, and CI checks that
 - `test/e2e/run.sh` (about 10 minutes, also needs k3d, kubectl, helm; one run at a time per Docker host), then `test/e2e/down.sh`
 
 - When to run what: unit tests for every change. The full suite is slow, so run it before a release or after changing routing,
