@@ -2,7 +2,9 @@ package edge
 
 import (
 	"errors"
+	"fmt"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -18,6 +20,9 @@ const (
 	missTTL    = 10 * time.Second
 	recheckAge = 5 * time.Second
 	maxCached  = 50000
+
+	recordPrefix = "_gluelb."
+	maxRecords   = 6 // lookups per hostname, because strangers can ask for any
 )
 
 // Route is where a hostname's own DNS says it should go. If Problem is set, it cannot be served. Edge may be another
@@ -130,36 +135,84 @@ func (r *Resolver) resolve(host string) (Route, time.Duration, error) {
 	if names.Under(host, r.cfg.Zone) {
 		return Route{Problem: "names under " + r.cfg.Zone + " are only for CNAME records"}, maxTTL, nil
 	}
-	m, err := r.query(host)
+	own, err := r.follow(host)
 	if err != nil {
 		return Route{}, 0, err
 	}
-	if m.Rcode == dns.RcodeNameError {
+	if !own.exists {
 		return Route{Problem: host + " has no DNS record"}, missTTL, nil
 	}
-	if m.Rcode != dns.RcodeSuccess {
-		return Route{}, 0, errors.New(dns.RcodeToString[m.Rcode])
+	if own.to != nil {
+		return r.check(host, own.chain, *own.to), max(own.ttl, r.cfg.DNS.MinTTL.Duration), nil
 	}
-	ttl := maxTTL
-	chain := []string{host}
-	for len(chain) <= 10 {
-		cur := chain[len(chain)-1]
-		if a, ok := names.Parse(cur, r.cfg.Zone); ok {
-			return r.check(host, chain, a), max(ttl, r.cfg.DNS.MinTTL.Duration), nil
+	if !own.address { // its CNAME is broken: in a signed zone that does not look like a name that does not exist
+		return Route{Problem: host + " does not lead to any address"}, missTTL, nil
+	}
+	// Its DNS leads elsewhere, such as to a CDN. The owner of the domain can say where it belongs with a routing record,
+	// for this hostname or for everything below a parent.
+	for name, n := host, 0; strings.Contains(name, ".") && n < maxRecords; n++ {
+		record := recordPrefix + name
+		rec, err := r.follow(record)
+		if err != nil {
+			return Route{}, 0, fmt.Errorf("%s: %w", record, err)
+		}
+		if rec.to != nil {
+			return r.check(record, rec.chain, *rec.to), max(min(own.ttl, rec.ttl), r.cfg.DNS.MinTTL.Duration), nil
+		}
+		// A broken record must not hand the hostname to whoever its parent belongs to. But a CNAME to the same place as the
+		// hostname's own is only a wildcard that was meant for websites.
+		if len(rec.chain) > 1 && (len(own.chain) < 2 || rec.chain[1] != own.chain[1]) {
+			return Route{Problem: record + " exists, but does not lead to a load balancer"}, missTTL, nil
+		}
+		_, name, _ = strings.Cut(name, ".")
+	}
+	return Route{Problem: host + " does not point to a load balancer here. Point it to your Service's hostname with a CNAME. Behind a CDN or proxy, or for a domain without www, create " +
+		recordPrefix + host + " CNAME <your Service's hostname> instead"}, missTTL, nil
+}
+
+// answer is where a name's CNAMEs lead: to is nil if that is not a load balancer.
+type answer struct {
+	exists  bool
+	address bool // it has one
+	chain   []string
+	to      *names.Address
+	ttl     time.Duration
+}
+
+func (r *Resolver) follow(host string) (answer, error) {
+	m, err := r.query(host)
+	if err != nil {
+		return answer{}, err
+	}
+	if m.Rcode != dns.RcodeSuccess && m.Rcode != dns.RcodeNameError {
+		return answer{}, errors.New(dns.RcodeToString[m.Rcode])
+	}
+	// Also follow CNAMEs that end at a name that does not exist.
+	a := answer{exists: m.Rcode == dns.RcodeSuccess, ttl: maxTTL, chain: []string{host}}
+	for _, rr := range m.Answer {
+		if _, ok := rr.(*dns.A); ok {
+			a.address = true
+		}
+	}
+	for len(a.chain) <= 10 {
+		cur := a.chain[len(a.chain)-1]
+		if to, ok := names.Parse(cur, r.cfg.Zone); ok {
+			a.to = &to
+			break
 		}
 		next := ""
 		for _, rr := range m.Answer {
 			if c, ok := rr.(*dns.CNAME); ok && names.Normalize(c.Hdr.Name) == cur {
 				next = names.Normalize(c.Target)
-				ttl = min(ttl, time.Duration(c.Hdr.Ttl)*time.Second)
+				a.ttl = min(a.ttl, time.Duration(c.Hdr.Ttl)*time.Second)
 			}
 		}
-		if next == "" || slices.Contains(chain, next) {
+		if next == "" || slices.Contains(a.chain, next) {
 			break
 		}
-		chain = append(chain, next)
+		a.chain = append(a.chain, next)
 	}
-	return Route{Problem: host + " does not point to a load balancer here. Create a CNAME to your load balancer's address"}, missTTL, nil
+	return a, nil
 }
 
 func (r *Resolver) check(host string, chain []string, a names.Address) Route {
@@ -171,5 +224,5 @@ func (r *Resolver) check(host string, chain []string, a names.Address) Route {
 			return Route{Address: a}
 		}
 	}
-	return Route{Address: a, Problem: "DNS is correct, but " + host + " is not allowed on this edge. Ask its operator to allow your domain"}
+	return Route{Address: a, Problem: host + " is not allowed on this edge: it leads to a load balancer, but not through an allowed domain. Point it to your Service's hostname, not to the load balancer's own address"}
 }

@@ -50,7 +50,7 @@ On Route53, [an OpenTofu module](../modules/route53-edges) can manage the DNS re
    curl -fO https://raw.githubusercontent.com/GlueOps/gluelb/main/deploy/edge/edge.yaml
    ```
    Set `zone`, `name` and `allowDomains` in `edge.yaml`. Hostnames outside `allowDomains` also work if they CNAME through a
-   name inside it, so tenants can use their own domains.
+   name inside it, or have a [routing record](../README.md#use-it-in-a-cluster) that does, so tenants can use their own domains.
 3. **Start it:** `docker compose up -d`, then `docker compose logs -f edge`. The edge checks its
    own setup and says what is wrong. Wait for `edge ready`; a warning that clusters will not pick this edge is expected. It
    cannot see your provider's firewall, so check from another machine that ports 80, 443 and 7000 are open:

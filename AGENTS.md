@@ -36,6 +36,7 @@ and the chart to GHCR. Every GlueLB version in the repo carries an `x-release-pl
 - The Service hash and cluster ID formats are public and stable, and long on purpose: a short hash can be collided.
 - The edge looks up DNS only through its resolver. Asking name servers directly let strangers forge a way in.
 - An address inside the edge zone never counts towards `allowDomains`: anyone can point at one.
+- A routing record (`_gluelb.<domain>`) counts only after a successful lookup shows that the hostname's own DNS leads elsewhere.
 - Agent readiness must not wait for DNS: external-dns may itself be waiting for the rollout.
 - The edge must stay one process: routing and tunnels have to restart together.
 - Every misroute check in the agent and the tests stays, even if it looks redundant.
@@ -57,4 +58,6 @@ and the chart to GHCR. Every GlueLB version in the repo carries an `x-release-pl
 - Release tags are not protected, and GitHub's own settings do not enforce pinned actions. Accepted; the workflows pin every action.
 - The OpenTofu module covers Route53 only, creates no VMs, and has health checks on by default.
 - Only edges push metrics (OTLP). In clusters, Prometheus or a collector scrapes them. Failed pushes are dropped, not held.
+- Clusters cannot claim hostnames, through Ingresses or certificates: a false claim could get a real certificate, and a certificate
+  check can be relayed. Only DNS says where a hostname belongs.
 - No finalizers on Services: they would block deletion after an uninstall.
