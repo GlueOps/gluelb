@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.1](https://github.com/GlueOps/gluelb/compare/v0.2.0...v0.2.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* pin the images the release build runs, and apply Alpine's security fixes ([6dda7e9](https://github.com/GlueOps/gluelb/commit/6dda7e918563afc6b81363892baf294ef5985f9c))
+
 ## [0.2.0](https://github.com/GlueOps/gluelb/compare/v0.1.0...v0.2.0) (2026-12-24)
 
 
