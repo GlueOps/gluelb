@@ -41,10 +41,9 @@ On Route53, [an OpenTofu module](../modules/route53-edges) can manage the DNS re
 ## Upgrade
 On the VM, this installs the latest release:
 ```bash
-sudo -i
 cd /opt/gluelb  # or the directory you chose
-curl -fsSO https://raw.githubusercontent.com/GlueOps/gluelb/main/deploy/edge/compose.yaml && docker compose up -d
-docker compose logs -f edge  # until it says "startup check passed"
+sudo curl -fsSO https://raw.githubusercontent.com/GlueOps/gluelb/main/deploy/edge/compose.yaml && sudo docker compose up -d
+sudo docker compose logs -f edge  # until it says "edge ready"
 ```
 It replaces only `compose.yaml` and the containers. Your settings in `edge.yaml` and `compose.override.yaml` stay, and so does the
 certificate. For a certain version, or to go back to one, put its tag in place of `main`, such as `v0.4.0`.
