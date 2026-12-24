@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.3.0](https://github.com/GlueOps/gluelb/compare/v0.2.1...v0.3.0) (2026-12-24)
+
+
+### Features
+
+* add an OpenTofu module for the edges' DNS on Route53 ([#28](https://github.com/GlueOps/gluelb/issues/28)) ([8f68bbd](https://github.com/GlueOps/gluelb/commit/8f68bbd8c6529ff8d8ea1cff7ec761e2a9fdf541))
+
+
+### Documentation
+
+* add a quick start for edges ([fd7c12c](https://github.com/GlueOps/gluelb/commit/fd7c12c7607b62955e84e5303defc0d2629f7f04))
+* generate the chart and module references ([#30](https://github.com/GlueOps/gluelb/issues/30)) ([bc6b34f](https://github.com/GlueOps/gluelb/commit/bc6b34f23853bb036e2e0178323b42ca336922c6))
+* let release-please update the versions in the docs ([d6c6cc5](https://github.com/GlueOps/gluelb/commit/d6c6cc5ff78ef53c682b770312a6081889311c40))
+* make the quick start safe to run again ([5f4ce24](https://github.com/GlueOps/gluelb/commit/5f4ce2423f666eb5ccf9f333596f43dd010c6e43))
+
 ## [0.2.1](https://github.com/GlueOps/gluelb/compare/v0.2.0...v0.2.1) (2026-12-24)
 
 

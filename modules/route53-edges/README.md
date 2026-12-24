@@ -4,7 +4,7 @@ An OpenTofu module that creates every DNS record your edges need, and the health
 
 ```hcl
 module "gluelb_edges" {
-  source = "git::https://github.com/GlueOps/gluelb.git//modules/route53-edges?ref=v0.2.1" # x-release-please-version
+  source = "git::https://github.com/GlueOps/gluelb.git//modules/route53-edges?ref=v0.3.0" # x-release-please-version
 
   hosted_zone_id = "Z0123456789"      # a public hosted zone for example.com or edge.example.com
   zone           = "edge.example.com" # the same as in edge.yaml and the Helm chart

@@ -10,7 +10,7 @@ run at every boot, and would undo later changes.
 ZONE=edge.example.com  # the edges' DNS zone
 NAME=e1                # different for each edge
 ALLOW_DOMAINS="onglueops.com, onglueops.rocks"  # with everything below them. These are GlueOps': use your own, or our clusters can use your edge
-VERSION=v0.2.1  # x-release-please-version
+VERSION=v0.3.0  # x-release-please-version
 
 set -euo pipefail
 command -v curl >/dev/null || { apt-get update && apt-get install -y curl; }
