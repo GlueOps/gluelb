@@ -14,7 +14,7 @@ import (
 	"go.opentelemetry.io/otel/sdk/resource"
 )
 
-// Push sends the metrics to an OTLP/HTTP endpoint every interval until ctx ends. job and instance become the Prometheus
+// Push sends the metrics to an OTLP/HTTP endpoint every interval, for as long as the process runs. job and instance become the Prometheus
 // labels of the same name. A failed push is logged and not repeated later: the next one has newer values of everything.
 func Push(ctx context.Context, url string, headers map[string]string, job, instance string, every time.Duration, cs ...prometheus.Collector) error {
 	exp, err := otlpmetrichttp.New(ctx, otlpmetrichttp.WithEndpointURL(url), otlpmetrichttp.WithHeaders(headers),
@@ -23,15 +23,9 @@ func Push(ctx context.Context, url string, headers map[string]string, job, insta
 		return err
 	}
 	otel.SetErrorHandler(otel.ErrorHandlerFunc(func(err error) { slog.Warn("could not push metrics", "err", err) }))
-	mp := metric.NewMeterProvider(
+	metric.NewMeterProvider(
 		metric.WithResource(resource.NewSchemaless(attribute.String("service.name", job), attribute.String("service.instance.id", instance))),
 		metric.WithReader(metric.NewPeriodicReader(exp, metric.WithInterval(every), metric.WithTimeout(every/2),
 			metric.WithProducer(bridge.NewMetricProducer(bridge.WithGatherer(registry(cs...)))))))
-	go func() {
-		<-ctx.Done()
-		last, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-		defer cancel()
-		mp.Shutdown(last)
-	}()
 	return nil
 }

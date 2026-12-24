@@ -10,7 +10,10 @@ otlp:
   headers: {X-Scope-OrgID: my-tenant}        # optional, whatever your endpoint asks for
 ```
 An edge pushes once a minute, with `job="gluelb-edge"` and its full name as `instance`, such as `e1.edge.example.com`. If a
-push fails, the edge logs a warning, drops it and tries again a minute later, so an outage leaves a gap in the graphs. An edge that is down pushes nothing, so alert when its metrics stop:
+push fails, the edge logs a warning with the URL, drops it and tries again a minute later, so an outage leaves a gap in the graphs.
+If the headers are secret, make the file private: `sudo chown root: edge.yaml && sudo chmod 600 edge.yaml`.
+
+An edge that is down pushes nothing, so alert when its metrics stop:
 `absent_over_time(gluelb_edge_load_balancers{instance="e1.edge.example.com"}[5m])`. Don't put the endpoint behind the same edges.
 
 | Metric (`gluelb_...`) | Worth an alert when |

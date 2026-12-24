@@ -8,7 +8,7 @@ Written GlueLB in prose, `gluelb` everywhere else.
 - `internal/identity` cluster ID and signed logins; `internal/names` public hostname format (stable: users' DNS depends on it)
 - `internal/wire` header between edge and agent; `internal/edge` DNS routing, embedded frps, ports 80/443
 - `internal/agent` embedded frpc, connects to pods with `IP_TRANSPARENT`; `internal/controller` picks edges, writes Service status
-- `internal/metrics` serves Prometheus metrics; each role lists its own in `metrics.go`
+- `internal/metrics` serves Prometheus metrics, and pushes them for edges; each role lists its own in `metrics.go`
 - `modules/route53-edges/` OpenTofu module for the edges' DNS
 - `deploy/edge/` what an edge VM runs; `chart/` Helm chart; `test/e2e/` full test with fake DNS, k3d (flannel and Calico), external-dns, cert-manager and Pebble
 
@@ -40,6 +40,7 @@ and the chart to GHCR. Every GlueLB version in the repo carries an `x-release-pl
 - The edge must stay one process: routing and tunnels have to restart together.
 - Every misroute check in the agent and the tests stays, even if it looks redundant.
 - frps gives up on its listener at the first error. Ours (`limit.go`) must only fail once closed.
+- Never write a real metrics endpoint or tenant name in this public repo.
 - A visitor's stream outlives its cluster's login. Never count it against the next login.
 
 ## Decisions
@@ -55,5 +56,5 @@ and the chart to GHCR. Every GlueLB version in the repo carries an `x-release-pl
   provider's DDoS protection.
 - Release tags are not protected, and GitHub's own settings do not enforce pinned actions. Accepted; the workflows pin every action.
 - The OpenTofu module covers Route53 only, creates no VMs, and has health checks on by default.
-- Only edges push metrics (OTLP). In clusters, Prometheus or a collector scrapes them.
+- Only edges push metrics (OTLP). In clusters, Prometheus or a collector scrapes them. Failed pushes are dropped, not held.
 - No finalizers on Services: they would block deletion after an uninstall.
