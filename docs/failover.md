@@ -1,6 +1,6 @@
 # Automatic failover with Route53
 GlueLB does not check edges itself. It moves load balancers off an edge when that edge's SRV record disappears, and Route53
-health checks can do that for you. In our tests a site was back about 2.5 minutes after its edge was powered off with a DNS
+health checks can do that for you. In our tests a site was back 2.5 to 3 minutes after its edge was powered off with a DNS
 lifetime of 60 seconds, and 4 minutes with the usual 300. It can take longer if DNS updates are slow.
 
 ## You need
