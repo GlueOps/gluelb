@@ -50,7 +50,7 @@ and the chart to GHCR. Every GlueLB version in the repo carries an `x-release-pl
 - frp is embedded for now; replacing it later would break installed agents. No UDP. TLS is never terminated at the edge.
 - One edge per load balancer, random then sticky; extra ones stay pending. GlueLB never checks edges and uses no
   floating IPs: only removing an edge's SRV record moves load balancers. DNS health checks may do that (docs/failover.md).
-- NetworkPolicies not applying to visitors on Calico is accepted (on k3s they do apply), and so is trusting the edge operator.
+- NetworkPolicies not applying to visitors on Calico in iptables mode is accepted (elsewhere they do apply), and so is trusting the edge operator.
 - `frps` has a data race in its own shutdown, so restart tests skip under `-race`; production exits the process instead.
 - Clusters prove they belong through DNS at login; there are no tokens or registration. `allowDomains: ["*"]` turns this off.
 - Limits on ports 80 and 7000 are constants. Floods from many addresses (about 100 or more) are out of scope: they are for the
@@ -60,4 +60,5 @@ and the chart to GHCR. Every GlueLB version in the repo carries an `x-release-pl
 - Only edges push metrics (OTLP). In clusters, Prometheus or a collector scrapes them. Failed pushes are dropped, not held.
 - Clusters cannot claim hostnames, through Ingresses or certificates: a false claim could get a real certificate, and a certificate
   check can be relayed. Only DNS says where a hostname belongs.
+- Cilium's BPF host routing needs `bpf.hostLegacyRouting: true`; no eBPF program of our own to avoid that setting.
 - No finalizers on Services: they would block deletion after an uninstall.

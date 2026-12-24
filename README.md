@@ -106,9 +106,12 @@ If a hostname does not work, `curl http://<hostname>` says why, or behind a CDN
 ## Limits
 - HTTPS on port 443 only. Port 80 redirects. No raw TCP, UDP or IPv6.
 - Ingress pods with `hostNetwork` are not supported.
-- Tested with flannel (k3s) and Calico in iptables mode. Cilium, Calico's eBPF mode and EKS are untested and may not
-  work.
-- NetworkPolicies on ingress pods apply to visitors on k3s, so they must allow visitor IPs. On Calico they do not apply.
+- Works with flannel (k3s), Calico (iptables and eBPF mode) and Cilium. EKS is untested.
+- If Cilium replaces kube-proxy and has `bpf.masquerade: true`, also set `bpf.hostLegacyRouting: true` in Cilium's Helm values, then
+  run `kubectl -n kube-system rollout restart ds/cilium`. Without it, sites do not load: Cilium sends the ingress's replies out of the
+  node instead of back through GlueLB. `bpf.datapathMode: netkit` and `netkit-l2` cannot use this setting, so they are not supported.
+- NetworkPolicies on ingress pods apply to visitors on k3s, Cilium and Calico in eBPF mode, so they must allow visitor IPs. On Calico
+  in iptables mode they do not apply.
 - Whoever runs an edge could obtain certificates for hostnames pointed at it.
 - The agent's namespace needs `pod-security.kubernetes.io/enforce: privileged` if your cluster enforces Pod Security.
 
